@@ -5,28 +5,28 @@ import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao, Campo, Carregando } from "../components/ui";
 import type { Admin } from "./AdminApp";
 import { dataHora } from "./tipos";
+import { NIVEIS, podeGerenciarEquipe, rotuloPapel, type Papel } from "./permissoes";
 
 interface Usuaria {
   id: string;
   email: string;
   nome: string | null;
-  papel: "owner" | "admin" | null;
+  papel: Papel | null;
   principalFixa: boolean;
   confirmado: boolean;
   ultimoAcesso: string | null;
   criadoEm: string | null;
 }
 
-const ROTULO_PAPEL = { owner: "Principal", admin: "Administradora" };
 
 export function Administradores({ admin }: { admin: Admin }) {
   const [lista, setLista] = useState<Usuaria[] | null>(null);
   const [email, setEmail] = useState("");
   const [nome, setNome] = useState("");
-  const [papel, setPapel] = useState<"admin" | "owner">("admin");
+  const [papel, setPapel] = useState<Papel>("atendimento");
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: "erro" | "sucesso" | "info"; texto: string } | null>(null);
-  const dona = admin.papel === "owner";
+  const dona = podeGerenciarEquipe(admin.papel);
 
   const carregar = useCallback(async () => {
     try {
@@ -80,7 +80,7 @@ export function Administradores({ admin }: { admin: Admin }) {
       }
       setEmail("");
       setNome("");
-      setPapel("admin");
+      setPapel("atendimento");
       await carregar();
     } catch (err) {
       setAviso({ tipo: "erro", texto: mensagemDeErro(err) });
@@ -97,11 +97,15 @@ export function Administradores({ admin }: { admin: Admin }) {
   return (
     <div className="max-w-3xl space-y-5">
       <div>
-        <h1 className="text-2xl font-extrabold">Administradoras</h1>
-        <p className="text-sm text-cinza-texto">
-          <strong>Principal</strong> vê e atualiza leads e gerencia acessos; <strong>Administradora</strong> vê e
-          atualiza leads. Mudanças de permissão valem a partir do próximo login da pessoa.
-        </p>
+        <h1 className="text-2xl font-extrabold">Equipe</h1>
+        <ul className="mt-1 space-y-0.5 text-sm text-cinza-texto">
+          {NIVEIS.map((n) => (
+            <li key={n.id}>
+              <strong className="text-preto">{n.rotulo}:</strong> {n.descricao}.
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-sm text-cinza-texto">Mudanças de nível valem a partir do próximo login da pessoa.</p>
       </div>
 
       {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
@@ -124,12 +128,13 @@ export function Administradores({ admin }: { admin: Admin }) {
                 <div className="flex items-center gap-2">
                   <select
                     aria-label={`Permissão de ${u.email}`}
-                    value={u.papel ?? "admin"}
+                    value={u.papel ?? "consulta"}
                     onChange={(e) => executar(`/api/admin/usuarios/${u.id}`, "PATCH", { papel: e.target.value }, "Permissão alterada.")}
                     className="min-h-10 rounded-xl border border-cinza-borda px-2 text-sm"
                   >
-                    <option value="admin">Administradora</option>
-                    <option value="owner">Principal</option>
+                    {NIVEIS.map((n) => (
+                      <option key={n.id} value={n.id}>{n.rotulo}</option>
+                    ))}
                   </select>
                   <Botao
                     variante="fantasma"
@@ -143,7 +148,7 @@ export function Administradores({ admin }: { admin: Admin }) {
                   </Botao>
                 </div>
               ) : (
-                <span className="rounded-full bg-cinza px-3 py-1 text-xs font-semibold">{u.papel ? ROTULO_PAPEL[u.papel] : ""}</span>
+                <span className="rounded-full bg-cinza px-3 py-1 text-xs font-semibold">{rotuloPapel(u.papel)}</span>
               )}
             </li>
           );
@@ -159,7 +164,7 @@ export function Administradores({ admin }: { admin: Admin }) {
               <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span>{u.email}</span>
                 <span className="flex gap-2">
-                  <Botao variante="contorno" onClick={() => executar(`/api/admin/usuarios/${u.id}`, "PATCH", { papel: "admin" }, "Acesso liberado.")}>
+                  <Botao variante="contorno" onClick={() => executar(`/api/admin/usuarios/${u.id}`, "PATCH", { papel: "consulta" }, "Acesso liberado como Consulta. Ajuste o nível se precisar.")}>
                     Liberar acesso
                   </Botao>
                   <Botao variante="fantasma" className="text-red-700" onClick={() =>
@@ -176,7 +181,7 @@ export function Administradores({ admin }: { admin: Admin }) {
       {dona ? (
         <form onSubmit={convidar} className="space-y-3 rounded-2xl bg-branco p-4" noValidate>
           <h2 className="flex items-center gap-2 font-bold">
-            <UserPlus className="size-5" aria-hidden /> Convidar administradora
+            <UserPlus className="size-5" aria-hidden /> Convidar pessoa
           </h2>
           <p className="text-sm text-cinza-texto">
             A pessoa recebe um e-mail para criar a própria senha. Nenhuma senha passa por aqui.
@@ -185,18 +190,19 @@ export function Administradores({ admin }: { admin: Admin }) {
             <Campo id="conv-email" rotulo="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             <Campo id="conv-nome" rotulo="Nome" marcador="opcional" value={nome} onChange={(e) => setNome(e.target.value)} />
           </div>
-          <label className="block text-sm font-semibold" htmlFor="conv-papel">Permissão</label>
-          <select id="conv-papel" value={papel} onChange={(e) => setPapel(e.target.value as "admin" | "owner")}
+          <label className="block text-sm font-semibold" htmlFor="conv-papel">Nível de acesso</label>
+          <select id="conv-papel" value={papel} onChange={(e) => setPapel(e.target.value as Papel)}
             className="min-h-11 w-full rounded-xl border border-cinza-borda px-3 text-sm sm:w-auto">
-            <option value="admin">Administradora (vê e atualiza leads)</option>
-            <option value="owner">Principal (também gerencia acessos)</option>
+            {NIVEIS.map((n) => (
+              <option key={n.id} value={n.id}>{n.rotulo} ({n.descricao})</option>
+            ))}
           </select>
           <div>
             <Botao type="submit" carregando={enviando}>Enviar convite</Botao>
           </div>
         </form>
       ) : (
-        <Aviso tipo="info">Somente administradoras principais podem convidar ou remover acessos.</Aviso>
+        <Aviso tipo="info">Somente principais podem convidar, mudar o nível ou remover pessoas.</Aviso>
       )}
     </div>
   );

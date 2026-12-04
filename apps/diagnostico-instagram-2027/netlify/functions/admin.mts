@@ -4,7 +4,7 @@ import type { Config } from "@netlify/functions";
 import { admin, type User } from "@netlify/identity";
 import { randomBytes } from "node:crypto";
 import { db } from "../lib/db.ts";
-import { emailsPrincipais, exigirAdmin, papelDe } from "../lib/auth.ts";
+import { ehPapel, emailsPrincipais, exigirAdmin, papelDe, type Acao } from "../lib/auth.ts";
 import { ErroHttp, erro, json, lerJson, origemValida, texto, tratarErro } from "../lib/http.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,7 +41,14 @@ export default async (req: Request) => {
 
   try {
     if (!origemValida(req)) return erro("Origem não permitida.", 403);
-    const eu = await exigirAdmin(recurso === "usuarios" && m !== "GET");
+    // Nível exigido por rota (conferido aqui, no servidor, não só na tela)
+    const acao: Acao =
+      recurso === "usuarios" ? (m === "GET" ? "administrar" : "equipe")
+      : recurso === "leads" && m === "PATCH" ? "atender"
+      : recurso === "leads" && m === "DELETE" ? "administrar"
+      : (recurso === "config" && m !== "GET") || recurso === "retencao" ? "administrar"
+      : "ver";
+    const eu = await exigirAdmin(acao);
 
     // ---- Quem sou eu --------------------------------------------------------
     if (recurso === "eu" && m === "GET") {
@@ -111,7 +118,7 @@ export default async (req: Request) => {
         const corpo = await lerJson(req);
         const email = (texto(corpo.email, 254) ?? "").trim().toLowerCase();
         const nome = (texto(corpo.nome, 120) ?? "").trim();
-        const papel = corpo.papel === "owner" ? "owner" : "admin";
+        const papel = ehPapel(corpo.papel) ? corpo.papel : "admin";
         if (!EMAIL.test(email)) return erro("E-mail inválido.", 400);
         const existente = (await todosUsuarios()).find((u) => u.email?.toLowerCase() === email);
         if (existente) {
@@ -138,8 +145,8 @@ export default async (req: Request) => {
 
       if (m === "PATCH") {
         const corpo = await lerJson(req);
-        const papel = corpo.papel === "owner" || corpo.papel === "admin" ? corpo.papel : null;
-        const outros = ((alvo.appMetadata?.roles as string[] | undefined) ?? []).filter((r) => r !== "owner" && r !== "admin");
+        const papel = ehPapel(corpo.papel) ? corpo.papel : null;
+        const outros = ((alvo.appMetadata?.roles as string[] | undefined) ?? []).filter((r) => !ehPapel(r));
         await admin.updateUser(alvo.id, {
           app_metadata: { ...(alvo.appMetadata ?? {}), roles: papel ? [...outros, papel] : outros },
         });

@@ -5,11 +5,12 @@ import { Aviso, Botao, Carregando, Marca } from "../components/ui";
 import { Login } from "./Login";
 import { DefinirSenha } from "./DefinirSenha";
 import { Painel } from "./Painel";
+import type { Papel } from "./permissoes";
 
 export interface Admin {
   email: string;
   nome: string | null;
-  papel: "owner" | "admin";
+  papel: Papel;
 }
 
 type Estado =

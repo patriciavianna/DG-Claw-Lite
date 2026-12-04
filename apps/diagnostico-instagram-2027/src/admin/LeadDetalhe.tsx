@@ -28,6 +28,7 @@ import {
   type Lead,
   type Status,
 } from "./tipos";
+import { podeAdministrar, podeAtender, type Papel } from "./permissoes";
 
 interface Evento {
   id: number;
@@ -85,11 +86,13 @@ function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode
 }
 
 export function LeadDetalhe({
+  papel,
   lead,
   aoFechar,
   aoAlterar,
   aoExcluir,
 }: {
+  papel: Papel;
   lead: Lead;
   aoFechar: () => void;
   aoAlterar: (l: Partial<Lead> & { id: string }) => void;
@@ -283,7 +286,7 @@ export function LeadDetalhe({
                   : "Não autorizou"}
             </Linha>
           </dl>
-          {lead.autoriza_mensagens && (
+          {lead.autoriza_mensagens && podeAtender(papel) && (
             <Botao variante="contorno" className="mt-2" onClick={revogar}>
               Registrar pedido para parar mensagens
             </Botao>
@@ -310,10 +313,13 @@ export function LeadDetalhe({
             maxLength={5000}
             value={obs}
             onChange={(e) => setObs(e.target.value)}
+            readOnly={!podeAtender(papel)}
             className="w-full rounded-xl border border-cinza-borda p-3 text-sm focus:border-preto focus:outline-none focus:ring-2 focus:ring-amarelo/60"
             placeholder="Ex.: conversamos em 10/01, quer começar pela bio."
           />
-          <Botao className="mt-2" onClick={salvarObs} carregando={salvando}>Salvar observações</Botao>
+          {podeAtender(papel) && (
+            <Botao className="mt-2" onClick={salvarObs} carregando={salvando}>Salvar observações</Botao>
+          )}
         </section>
 
         <section className="rounded-2xl bg-branco p-4">
@@ -335,12 +341,12 @@ export function LeadDetalhe({
           )}
         </section>
 
-        <div className="pb-6">
+        {podeAdministrar(papel) && <div className="pb-6">
           <Botao variante="perigo" onClick={excluir} icone={<Trash2 className="size-4" aria-hidden />}>
             Excluir dados deste lead
           </Botao>
           <p className="mt-1.5 text-xs text-cinza-texto">Use para atender pedidos de exclusão (LGPD).</p>
-        </div>
+        </div>}
       </div>
     </dialog>
   );

@@ -99,6 +99,33 @@ await caso("conta sem papel → 403", async () => {
 });
 
 // ---------------- Painel: administradora ----------------
+// ---------------- Níveis Consulta e Atendimento ----------------
+const idLead = async () => (await chamar(adminFn, "GET", "/api/admin/leads")).dados[0].id as string;
+logar("leitora@exemplo.com", ["consulta"]);
+await caso("consulta: vê leads, mas não altera, não exclui, não configura", async () => {
+  const r = await chamar(adminFn, "GET", "/api/admin/leads");
+  assert.equal(r.status, 200);
+  const id = r.dados[0].id;
+  assert.equal((await chamar(adminFn, "PATCH", `/api/admin/leads/${id}`, { status: "contatado" })).status, 403);
+  assert.equal((await chamar(adminFn, "DELETE", `/api/admin/leads/${id}`)).status, 403);
+  assert.equal((await chamar(adminFn, "PUT", "/api/admin/config", { chave: "link_contato", valor: "" })).status, 403);
+  assert.equal((await chamar(adminFn, "GET", "/api/admin/usuarios")).status, 403);
+  assert.equal((await chamar(adminFn, "GET", "/api/admin/eu")).dados.papel, "consulta");
+});
+logar("atende@exemplo.com", ["atendimento"]);
+await caso("atendimento: muda status e observações, mas não exclui nem configura", async () => {
+  const id = await idLead();
+  const r = await chamar(adminFn, "PATCH", `/api/admin/leads/${id}`, { status: "interessado", observacoes: "ligar amanhã" });
+  assert.equal(r.status, 200);
+  assert.equal(r.dados.status, "interessado");
+  assert.equal((await chamar(adminFn, "DELETE", `/api/admin/leads/${id}`)).status, 403);
+  assert.equal((await chamar(adminFn, "POST", "/api/admin/retencao", {})).status, 403);
+  assert.equal((await chamar(adminFn, "PUT", "/api/admin/config", { chave: "link_contato", valor: "" })).status, 403);
+  assert.equal((await chamar(adminFn, "POST", "/api/admin/usuarios", { email: "x@exemplo.com", papel: "owner" })).status, 403);
+  // devolve o lead como estava, para os próximos testes
+  await chamar(adminFn, "PATCH", `/api/admin/leads/${id}`, { status: "reuniao_solicitada", observacoes: "" });
+});
+
 logar("ana@exemplo.com", ["admin"]);
 await caso("administradora vê leads, sem token_hash", async () => {
   const r = await chamar(adminFn, "GET", "/api/admin/leads");

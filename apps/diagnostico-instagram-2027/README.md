@@ -172,7 +172,16 @@ não aparece. No site publicado esse aviso não aparece.
   apenas **registra a retirada**. Mande mensagens comerciais só para quem autorizou, pelo
   canal escolhido.
 - **Exclusão (LGPD):** botão “Excluir dados deste lead” na ficha.
-- **Permissões:** mudanças de papel valem a partir do próximo login da pessoa.
+- **Níveis de acesso** (aba **Equipe**; mudanças valem a partir do próximo login da pessoa):
+
+  | Nível | Ver leads e baixar CSV | Status, observações, parar mensagens | Excluir lead, Configurações | Convidar/remover pessoas |
+  |---|---|---|---|---|
+  | Principal | ✅ | ✅ | ✅ | ✅ |
+  | Administradora | ✅ | ✅ | ✅ | ❌ |
+  | Atendimento | ✅ | ✅ | ❌ | ❌ |
+  | Consulta | ✅ | ❌ | ❌ | ❌ |
+
+  As regras valem no servidor (`netlify/lib/auth.ts`), não só na tela.
 
 ---
 

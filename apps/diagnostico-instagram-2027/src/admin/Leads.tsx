@@ -19,6 +19,7 @@ import {
   type Status,
 } from "./tipos";
 import { LeadDetalhe } from "./LeadDetalhe";
+import { podeAtender, type Papel } from "./permissoes";
 
 interface Filtros {
   busca: string;
@@ -68,8 +69,10 @@ function Indicador({ rotulo, valor, destaque }: { rotulo: string; valor: number 
   );
 }
 
-function SeletorStatus({ lead, aoMudar }: { lead: Lead; aoMudar: (s: Status) => void }) {
+function SeletorStatus({ lead, aoMudar, somenteLeitura }: { lead: Lead; aoMudar: (s: Status) => void; somenteLeitura?: boolean }) {
   const cor = STATUS.find((s) => s.id === lead.status)?.cor ?? "";
+  if (somenteLeitura)
+    return <span className={`inline-block rounded-lg px-2 py-1.5 text-xs font-semibold ${cor}`}>{rotuloStatus(lead.status)}</span>;
   return (
     <select
       value={lead.status}
@@ -86,7 +89,7 @@ function SeletorStatus({ lead, aoMudar }: { lead: Lead; aoMudar: (s: Status) => 
   );
 }
 
-export function Leads() {
+export function Leads({ papel }: { papel: Papel }) {
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [erro, setErro] = useState("");
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIAIS);
@@ -394,7 +397,7 @@ export function Leads() {
                       <p className="text-cinza-texto">{l.utm_campaign ?? ""}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} />
+                      <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} somenteLeitura={!podeAtender(papel)} />
                       {l.contato_solicitado_em && <p className="mt-1 text-xs text-orange-700">pediu conversa</p>}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -425,7 +428,7 @@ export function Leads() {
                   </span>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} />
+                  <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} somenteLeitura={!podeAtender(papel)} />
                   {l.qualificado && <span className="rounded bg-amarelo px-1.5 py-0.5 text-xs font-bold">qualificado</span>}
                   {l.abordagem && <span className="text-xs font-semibold">{ABORDAGEM_CURTA[l.abordagem]}</span>}
                   {l.interesse_trafego === "sim" && <span className="text-xs text-emerald-700">quer aprender tráfego</span>}
@@ -446,6 +449,7 @@ export function Leads() {
 
       {aberto && (
         <LeadDetalhe
+          papel={papel}
           lead={aberto}
           aoFechar={() => setAberto(null)}
           aoAlterar={(novo) => {

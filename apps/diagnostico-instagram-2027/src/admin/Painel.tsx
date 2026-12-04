@@ -5,13 +5,14 @@ import type { Admin } from "./AdminApp";
 import { Leads } from "./Leads";
 import { Configuracoes } from "./Configuracoes";
 import { Administradores } from "./Administradores";
+import { podeAdministrar, rotuloPapel } from "./permissoes";
 
 type Aba = "leads" | "config" | "admins";
 
-const ABAS: { id: Aba; rotulo: string; Icone: typeof Users }[] = [
-  { id: "leads", rotulo: "Leads", Icone: UserSquare2 },
-  { id: "config", rotulo: "Configurações", Icone: Settings },
-  { id: "admins", rotulo: "Administradoras", Icone: Users },
+const ABAS: { id: Aba; rotulo: string; Icone: typeof Users; restrita: boolean }[] = [
+  { id: "leads", rotulo: "Leads", Icone: UserSquare2, restrita: false },
+  { id: "config", rotulo: "Configurações", Icone: Settings, restrita: true },
+  { id: "admins", rotulo: "Equipe", Icone: Users, restrita: true },
 ];
 
 export function Painel({ admin, aoSair }: { admin: Admin; aoSair: () => void }) {
@@ -28,7 +29,9 @@ export function Painel({ admin, aoSair }: { admin: Admin; aoSair: () => void }) 
             </span>
           </div>
           <div className="flex items-center gap-3 text-sm">
-            <span className="hidden text-neutral-400 md:inline">{admin.nome || admin.email}</span>
+            <span className="hidden text-neutral-400 md:inline">
+              {admin.nome || admin.email} · {rotuloPapel(admin.papel)}
+            </span>
             <button
               type="button"
               onClick={aoSair}
@@ -39,7 +42,7 @@ export function Painel({ admin, aoSair }: { admin: Admin; aoSair: () => void }) 
           </div>
         </div>
         <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4" aria-label="Seções do painel">
-          {ABAS.map(({ id, rotulo, Icone }) => (
+          {ABAS.filter((a) => !a.restrita || podeAdministrar(admin.papel)).map(({ id, rotulo, Icone }) => (
             <button
               key={id}
               type="button"
@@ -56,7 +59,7 @@ export function Painel({ admin, aoSair }: { admin: Admin; aoSair: () => void }) 
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6">
-        {aba === "leads" && <Leads />}
+        {aba === "leads" && <Leads papel={admin.papel} />}
         {aba === "config" && <Configuracoes />}
         {aba === "admins" && <Administradores admin={admin} />}
       </main>
