@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getUser, handleAuthCallback, logout } from "@netlify/identity";
+import { getSettings, getUser, handleAuthCallback, logout } from "@netlify/identity";
 import { chamarApi, ErroApi, servidorDisponivel } from "../lib/servidor";
 import { Aviso, Botao, Carregando, Marca } from "../components/ui";
 import { Login } from "./Login";
@@ -72,6 +72,11 @@ export default function AdminApp() {
     (async () => {
       if (!(await servidorDisponivel())) return setEstado({ tipo: "sem-servidor" });
       try {
+        await getSettings();
+      } catch {
+        return setEstado({ tipo: "sem-identity" });
+      }
+      try {
         const r = await handleAuthCallback();
         window.history.replaceState({}, "", "/admin");
         if (r?.type === "invite" && r.token) return setEstado({ tipo: "senha", convite: true, token: r.token });
@@ -108,8 +113,9 @@ export default function AdminApp() {
       return (
         <Moldura>
           <Aviso tipo="alerta" titulo="Login ainda não ativado">
-            Ative o Netlify Identity no painel do Netlify: Project configuration → Identity →
-            Enable Identity (veja o README).
+            Para usar o painel, ative o Netlify Identity: no painel do Netlify, abra este projeto →
+            Project configuration → Identity → Enable Identity. Depois, em Registration, escolha
+            “Invite only” (veja o README).
           </Aviso>
         </Moldura>
       );
