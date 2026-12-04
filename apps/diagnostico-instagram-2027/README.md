@@ -55,6 +55,13 @@ O Netlify só permite ligar o login pelo painel, então estes passos são seus:
 4. Dentro do painel, aba **Administradoras → Convidar administradora**, convide a Patrícia
    Penha. Ela recebe um e-mail para criar a própria senha.
 
+**Entrar com Google (opcional, recomendado):** na mesma página do Identity, em
+**Registration → External providers → Add provider → Google**, deixe as configurações
+padrão e salve. O botão “Entrar com Google” aparece sozinho na tela de login do painel.
+Só entra quem já foi convidada: a pessoa usa a conta do Google **com o mesmo e-mail do
+convite**, e quem não tem convite recebe a mensagem de acesso não liberado. O login com
+e-mail e senha continua funcionando.
+
 Quem é administradora principal é definido pela variável **`ADMIN_PRINCIPAIS`**
 (*Project configuration → Environment variables*), com um ou mais e-mails separados por
 vírgula. Mudou a variável? Faça um novo deploy para valer.

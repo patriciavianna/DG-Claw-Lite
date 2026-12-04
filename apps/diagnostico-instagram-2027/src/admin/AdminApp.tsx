@@ -35,8 +35,16 @@ function Moldura({ children }: { children: React.ReactNode }) {
   );
 }
 
+function traduzirErroGoogle(msg: string): string {
+  if (/signup/i.test(msg))
+    return "Esta conta do Google ainda não tem acesso ao painel. Entre com o mesmo e-mail que recebeu o convite ou peça um convite a uma administradora principal.";
+  return "Não foi possível entrar com o Google. Tente novamente ou use e-mail e senha.";
+}
+
 export default function AdminApp() {
   const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
+  // "Entrar com Google" só aparece quando o provedor está ligado no Netlify Identity.
+  const [google, setGoogle] = useState(false);
 
   useEffect(() => {
     document.title = "Painel de Leads — Divulgação em Mãos";
@@ -72,18 +80,31 @@ export default function AdminApp() {
     (async () => {
       if (!(await servidorDisponivel())) return setEstado({ tipo: "sem-servidor" });
       try {
-        await getSettings();
+        const config = await getSettings();
+        setGoogle(!!config.providers?.google);
       } catch {
         return setEstado({ tipo: "sem-identity" });
+      }
+      // Volta do Google com erro (ex.: conta sem convite, com cadastro "Invite only")
+      const erroOauth = new URLSearchParams(window.location.hash.slice(1)).get("error_description");
+      if (erroOauth) {
+        window.history.replaceState({}, "", "/admin");
+        return setEstado({ tipo: "login", aviso: traduzirErroGoogle(erroOauth) });
       }
       try {
         const r = await handleAuthCallback();
         window.history.replaceState({}, "", "/admin");
         if (r?.type === "invite" && r.token) return setEstado({ tipo: "senha", convite: true, token: r.token });
         if (r?.type === "recovery") return setEstado({ tipo: "senha", convite: false });
-      } catch {
+      } catch (e) {
         window.history.replaceState({}, "", "/admin");
-        return setEstado({ tipo: "login", aviso: "O link usado expirou ou já foi usado. Peça um novo." });
+        const msg = (e as Error)?.message ?? "";
+        return setEstado({
+          tipo: "login",
+          aviso: /signup|oauth|provider|external/i.test(msg)
+            ? traduzirErroGoogle(msg)
+            : "O link usado expirou ou já foi usado. Peça um novo.",
+        });
       }
       verificar();
     })();
@@ -123,7 +144,7 @@ export default function AdminApp() {
       return (
         <Moldura>
           {estado.aviso && <Aviso tipo="alerta" className="mb-4">{estado.aviso}</Aviso>}
-          <Login aoEntrar={verificar} />
+          <Login aoEntrar={verificar} google={google} />
         </Moldura>
       );
     case "senha":
