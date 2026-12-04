@@ -8,8 +8,21 @@ funções de servidor e login das administradoras.
 - **Painel:** https://diagnostico2027-divulgacaoemmaos.netlify.app/admin
 - **Projeto no Netlify:** https://app.netlify.com/projects/diagnostico2027-divulgacaoemmaos
 
-**Fluxo público:** página inicial → cadastro (sem senha) → sete perguntas → resultado
+**Fluxo público:** página inicial → cadastro (sem senha) → perguntas → resultado
 personalizado → conhecer a mentoria ou pedir conversa com a equipe.
+
+**O diagnóstico mede as duas frentes da mentoria, cada uma com a própria nota:**
+
+| Frente | Perguntas | Nota | Faixas que o participante vê |
+|---|---|---|---|
+| Organização do perfil (Patrícia Vianna) | 1 a 7 | 0–14 pontos → % | precisa de atenção (até 40%) · em desenvolvimento (até 75%) · boa base |
+| Tráfego pago (Patrícia Penha) | 8 a 11 | 0–8 pontos → % | iniciando (até 40%) · em desenvolvimento (até 75%) · estruturado |
+| Interesse em aprender tráfego | 12 | sem nota | só aparece no painel |
+
+O resultado termina com **“Seu próximo passo”**, calculado pelas duas notas (até 75% = precisa):
+perfil e tráfego → “primeiro o perfil, depois os anúncios”; só perfil → “organizar o perfil”;
+só tráfego → “aprender tráfego pago”; nenhum → “ajustar os detalhes”. Os textos são
+acolhedores (sem “fraco”, “ruim” ou “errado”).
 
 **Painel restrito (`/admin`):** login e senha, indicadores, lista de leads com filtros,
 status comercial, diagnóstico individual, exportação CSV, autorizações de mensagens,
@@ -93,8 +106,8 @@ npm install
 npm run dev            # só as telas; sem servidor o app entra em modo demonstração
 npx netlify dev        # telas + funções + banco local (o login Identity só funciona no site publicado)
 
-npm test               # regras de pontuação, validação e CSV (todas as 2.187 combinações)
-npm run test:db        # banco num PostgreSQL local + paridade banco x app
+npm test               # regras de pontuação das duas frentes, validação e CSV
+npm run test:db        # banco num PostgreSQL local + paridade banco x app (todas as combinações)
 npm run test:funcoes   # as funções reais contra um PostgreSQL local (precisa de PostgreSQL 15+)
 ```
 
@@ -138,10 +151,12 @@ não aparece. No site publicado esse aviso não aparece.
 
 - **Indicadores:** cadastros, diagnósticos concluídos, leads qualificados, pedidos de
   conversa e matrículas, contando cada WhatsApp uma vez e respeitando os filtros.
-- **Lead qualificado:** concluiu o diagnóstico com até 75% (ajustável) **ou** pediu para
-  conversar com a equipe.
-- **Abordagem sugerida:** até 75% → *Organização do perfil (Patrícia Vianna)*; acima →
-  *Tráfego pago (Patrícia Penha)*.
+- **Lead qualificado:** pediu para conversar com a equipe, **ou** ficou com até 75%
+  (ajustável) em alguma das frentes, **ou** respondeu que quer aprender tráfego pago.
+- **Frente prioritária:** *Perfil + tráfego* (as duas até 75%), *Perfil* (Patrícia Vianna),
+  *Tráfego* (Patrícia Penha) ou *Otimização*. Diagnósticos feitos antes das perguntas de
+  tráfego seguem a regra antiga (até 75% perfil, acima tráfego).
+- **Interesse em tráfego:** filtro e indicador “Querem aprender tráfego”.
 - **Status:** novo → contatado → interessado → reunião solicitada → matriculado. O pedido
   de conversa muda o status sozinho. Cada mudança fica no histórico, com data e autora.
 - **Recadastros:** o mesmo WhatsApp cadastrado de novo fica ligado ao primeiro;
@@ -169,16 +184,24 @@ não aparece. No site publicado esse aviso não aparece.
 - Freio contra envio em massa (5 cadastros por WhatsApp por hora) e campo-isca para robôs.
 - Os registros das funções não gravam dados pessoais.
 - O CSV neutraliza fórmulas e só sai do painel com login.
-- O link “Compartilhar resultado” leva só as 7 respostas, sem dados pessoais.
+- O link “Compartilhar resultado” leva só as 11 respostas com nota (sem o interesse e sem
+  dados pessoais). Links antigos, com 7 respostas, continuam abrindo.
 - O “PDF” sai pela impressão do navegador, com layout próprio sem dados pessoais.
 
 ---
 
-## 8. Onde mexer
+## 8. Divulgação
+
+Roteiros de Reels com a chamada para o diagnóstico (um para cada mentora) estão em
+[`roteiros-reels.md`](roteiros-reels.md).
+
+---
+
+## 9. Onde mexer
 
 | Quero mudar… | Arquivo |
 |---|---|
-| Perguntas, recomendações, textos dos resultados | `src/lib/diagnostico.ts` (se mudar pontuação ou identificadores, crie uma **nova** migração ajustando `perguntas`/`calcular_diagnostico`; `npm run test:db` acusa diferenças) |
+| Perguntas, recomendações, textos dos resultados e do “próximo passo” | `src/lib/diagnostico.ts` (se mudar pontuação ou identificadores, crie uma **nova** migração ajustando `perguntas`/`_calcular_frente`/`_frente_prioritaria`; `npm run test:db` acusa diferenças) |
 | Textos da página inicial | `src/pages/Inicio.tsx` |
 | Cadastro e aviso | `src/pages/Cadastro.tsx` |
 | Página da mentoria / mentoras | `src/pages/Conversao.tsx` |

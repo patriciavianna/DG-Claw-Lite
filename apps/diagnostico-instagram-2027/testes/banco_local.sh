@@ -21,5 +21,5 @@ PSQL="psql -h $DADOS -p $PORTA -U postgres -v ON_ERROR_STOP=1 -q"
 for m in "$AQUI"/../netlify/database/migrations/*/migration.sql; do $PSQL -f "$m"; done
 $PSQL -f "$AQUI/regras_banco.sql"
 node --experimental-strip-types --no-warnings "$AQUI/gerar_paridade.ts" | $PSQL
-echo "Paridade banco x app: 2.187 combinações conferidas."
+echo "Paridade banco x app: 2.187 combinações do perfil, 81 de tráfego e todas as frentes prioritárias conferidas."
 echo "OK — todos os testes do banco passaram."

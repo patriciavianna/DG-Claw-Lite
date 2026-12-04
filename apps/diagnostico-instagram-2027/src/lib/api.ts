@@ -2,7 +2,7 @@
 import { chamarApi, servidorDisponivel } from "./servidor";
 import { montarWhatsapp, normalizarInstagram, type DadosCadastro } from "./validacao";
 import { lerOrigem } from "./utm";
-import type { PerguntaId, Valor } from "./diagnostico";
+import type { Interesse, RespostasPerfil, RespostasTrafego } from "./diagnostico";
 
 export const VERSAO_AVISO = "v1-2026-12";
 
@@ -32,9 +32,14 @@ export async function registrarLead(d: DadosCadastro): Promise<Sessao> {
   return { leadId: r.leadId, token: r.token, demo: false };
 }
 
-export async function salvarDiagnostico(s: Sessao, respostas: Record<PerguntaId, Valor>): Promise<void> {
+export async function salvarDiagnostico(
+  s: Sessao,
+  r: { perfil: RespostasPerfil; trafego: RespostasTrafego; interesse: Interesse },
+): Promise<void> {
   if (s.demo) return;
-  await chamarApi("/api/diagnostico", { corpo: { leadId: s.leadId, token: s.token, respostas } });
+  await chamarApi("/api/diagnostico", {
+    corpo: { leadId: s.leadId, token: s.token, respostas: r.perfil, respostasTrafego: r.trafego, interesse: r.interesse },
+  });
 }
 
 export async function solicitarContato(s: Sessao): Promise<void> {

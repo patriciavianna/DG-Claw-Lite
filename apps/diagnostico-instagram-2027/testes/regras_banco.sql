@@ -13,9 +13,16 @@ declare v jsonb; r jsonb;
 begin
   select valor into v from ctx where chave = 'lead';
   r := salvar_diagnostico((v->>'id')::uuid, v->>'token',
-        '{"oferta":2,"bio":0,"destaques":1,"conteudo":1,"confianca":0,"conversao":0,"ia":2}');
-  if r <> '{"pontos":6,"percentual":43,"categoria":"desenvolvimento","prioridades":["conversao","bio","confianca"]}'::jsonb then
+        '{"oferta":2,"bio":0,"destaques":1,"conteudo":1,"confianca":0,"conversao":0,"ia":2}',
+        '{"anuncios":1,"publico":1,"medicao":0,"orcamento":2}', 'sim');
+  if r <> '{"pontos":6,"percentual":43,"categoria":"desenvolvimento","prioridades":["conversao","bio","confianca"],
+            "trafego":{"pontos":4,"percentual":50,"categoria":"desenvolvimento","prioridades":["medicao","publico","anuncios"]},
+            "frente":"ambas"}'::jsonb then
     raise exception 'cálculo errado: %', r;
+  end if;
+  if (select abordagem || '|' || interesse_trafego || '|' || percentual_trafego from vw_leads where id = (v->>'id')::uuid)
+     <> 'ambas|sim|50' then
+    raise exception 'visão sem as colunas de tráfego';
   end if;
   perform solicitar_contato((v->>'id')::uuid, v->>'token');
   if (select status from leads where id = (v->>'id')::uuid) <> 'reuniao_solicitada' then
@@ -39,7 +46,7 @@ declare v jsonb;
 begin
   select valor into v from ctx where chave = 'lead';
   begin
-    perform salvar_diagnostico((v->>'id')::uuid, 'falso', '{"oferta":2,"bio":2,"destaques":2,"conteudo":2,"confianca":2,"conversao":2,"ia":2}');
+    perform salvar_diagnostico((v->>'id')::uuid, 'falso', '{"oferta":2,"bio":2,"destaques":2,"conteudo":2,"confianca":2,"conversao":2,"ia":2}', '{"anuncios":2,"publico":2,"medicao":2,"orcamento":2}', 'nao');
     raise exception 'token falso aceito';
   exception when insufficient_privilege then null; end;
   begin perform solicitar_contato((v->>'id')::uuid, null); raise exception 'token nulo aceito';
@@ -65,13 +72,31 @@ do $$
 declare v jsonb;
 begin
   v := registrar_lead('João Pereira', '+5521999990000', 'joao', null, null, null, true, 'v1', false, false, '{}');
-  begin perform salvar_diagnostico((v->>'id')::uuid, v->>'token', '{"oferta":3,"bio":2,"destaques":2,"conteudo":2,"confianca":2,"conversao":2,"ia":2}');
+  begin perform salvar_diagnostico((v->>'id')::uuid, v->>'token', '{"oferta":3,"bio":2,"destaques":2,"conteudo":2,"confianca":2,"conversao":2,"ia":2}', '{"anuncios":2,"publico":2,"medicao":2,"orcamento":2}', 'nao');
     raise exception 'aceitou resposta fora da escala'; exception when invalid_parameter_value then null; end;
-  begin perform salvar_diagnostico((v->>'id')::uuid, v->>'token', '{"oferta":2}');
+  begin perform salvar_diagnostico((v->>'id')::uuid, v->>'token', '{"oferta":2}', '{"anuncios":2,"publico":2,"medicao":2,"orcamento":2}', 'nao');
     raise exception 'aceitou incompleto'; exception when invalid_parameter_value then null; end;
-  if salvar_diagnostico((v->>'id')::uuid, v->>'token', '{"oferta":2,"bio":2,"destaques":2,"conteudo":2,"confianca":2,"conversao":2,"ia":2}')
-     <> '{"pontos":14,"percentual":100,"categoria":"boa_base","prioridades":[]}'::jsonb then
+  begin perform salvar_diagnostico((v->>'id')::uuid, v->>'token', '{"oferta":2,"bio":2,"destaques":2,"conteudo":2,"confianca":2,"conversao":2,"ia":2}', null, 'sim');
+    raise exception 'aceitou sem tráfego'; exception when invalid_parameter_value then null; end;
+  begin perform salvar_diagnostico((v->>'id')::uuid, v->>'token', '{"oferta":2,"bio":2,"destaques":2,"conteudo":2,"confianca":2,"conversao":2,"ia":2}', '{"anuncios":2,"publico":2,"medicao":2,"oferta":2}', 'sim');
+    raise exception 'aceitou tráfego com pergunta do perfil'; exception when invalid_parameter_value then null; end;
+  begin perform salvar_diagnostico((v->>'id')::uuid, v->>'token', '{"oferta":2,"bio":2,"destaques":2,"conteudo":2,"confianca":2,"conversao":2,"ia":2}', '{"anuncios":2,"publico":2,"medicao":2,"orcamento":2}', 'talvez');
+    raise exception 'aceitou interesse inválido'; exception when invalid_parameter_value then null; end;
+  if salvar_diagnostico((v->>'id')::uuid, v->>'token', '{"oferta":2,"bio":2,"destaques":2,"conteudo":2,"confianca":2,"conversao":2,"ia":2}', '{"anuncios":2,"publico":2,"medicao":2,"orcamento":2}', 'nao')
+     <> '{"pontos":14,"percentual":100,"categoria":"boa_base","prioridades":[],
+          "trafego":{"pontos":8,"percentual":100,"categoria":"estruturado","prioridades":[]},"frente":"otimizacao"}'::jsonb then
     raise exception 'cálculo 100%% errado';
+  end if;
+  -- 100% no perfil e só a pergunta de interesse "sim": qualificado pelo interesse
+  if (select qualificado from vw_leads where id = (v->>'id')::uuid) then
+    raise exception 'não deveria ser qualificado (100%% nas duas, sem interesse)';
+  end if;
+  -- diagnóstico antigo (sem tráfego) mantém a regra anterior de abordagem
+  update diagnosticos set respostas_trafego = null, pontos_trafego = null, percentual_trafego = null,
+    categoria_trafego = null, prioridades_trafego = null, interesse_trafego = null
+  where lead_id = (v->>'id')::uuid;
+  if (select abordagem from vw_leads where id = (v->>'id')::uuid) <> 'trafego' then
+    raise exception 'diagnóstico antigo com abordagem errada';
   end if;
 end $$;
 

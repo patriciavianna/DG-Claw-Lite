@@ -3,10 +3,12 @@ import { Download, Eye, MessageSquare, RefreshCw, Search } from "lucide-react";
 import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao, Carregando } from "../components/ui";
 import { baixarArquivo, gerarCsv } from "../lib/csv";
-import { PERGUNTAS, perguntaPorId } from "../lib/diagnostico";
+import { PERGUNTAS, PERGUNTAS_TRAFEGO, ROTULO_INTERESSE, perguntaPorId } from "../lib/diagnostico";
 import {
+  ABORDAGEM_CURTA,
   ABORDAGEM_ROTULO,
   CATEGORIA_ROTULO,
+  CATEGORIA_TRAFEGO_ROTULO,
   STATUS,
   dataHora,
   formatarWhatsapp,
@@ -27,6 +29,8 @@ interface Filtros {
   de: string;
   ate: string;
   diagnostico: "" | "concluido" | "pendente";
+  frente: string;
+  interesse: "" | "sim" | "depois" | "nao";
   soQualificados: boolean;
   soAutorizados: boolean;
   agruparRecadastros: boolean;
@@ -41,6 +45,8 @@ const FILTROS_INICIAIS: Filtros = {
   de: "",
   ate: "",
   diagnostico: "",
+  frente: "",
+  interesse: "",
   soQualificados: false,
   soAutorizados: false,
   agruparRecadastros: true,
@@ -146,6 +152,8 @@ export function Leads() {
         const criado = new Date(l.criado_em);
         if (de && criado < de) return false;
         if (ate && criado > ate) return false;
+        if (filtros.frente && l.abordagem !== filtros.frente) return false;
+        if (filtros.interesse && l.interesse_trafego !== filtros.interesse) return false;
         if (filtros.soQualificados && !l.qualificado) return false;
         if (filtros.soAutorizados && !l.autoriza_mensagens) return false;
         return true;
@@ -161,6 +169,7 @@ export function Leads() {
       qualificados: unicos((l) => l.qualificado),
       matriculas: unicos((l) => l.status === "matriculado"),
       pedidos: unicos((l) => !!l.contato_solicitado_em),
+      queremTrafego: unicos((l) => l.interesse_trafego === "sim"),
     };
   }, [filtrados]);
 
@@ -178,8 +187,11 @@ export function Leads() {
   const exportar = () => {
     const cab = [
       "id", "cadastro", "nome", "whatsapp", "email", "instagram", "negocio", "segmento",
-      "status", "diagnostico_concluido_em", "pontos", "percentual", "categoria", "prioridades", "abordagem_sugerida",
+      "status", "diagnostico_concluido_em", "pontos", "percentual", "categoria", "prioridades",
+      "pontos_trafego", "percentual_trafego", "categoria_trafego", "prioridades_trafego", "quer_aprender_trafego",
+      "frente_prioritaria",
       ...PERGUNTAS.map((p) => `p${p.numero}_${p.id}`),
+      ...PERGUNTAS_TRAFEGO.map((p) => `p${p.numero}_${p.id}`),
       "qualificado", "pediu_conversa_em", "autoriza_mensagens", "canal_whatsapp", "canal_email",
       "autorizacao_em", "autorizacao_revogada_em", "versao_aviso", "ciencia_aviso_em",
       "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "referrer", "observacoes",
@@ -189,8 +201,13 @@ export function Leads() {
       rotuloStatus(l.status), l.concluido_em, l.pontos, l.percentual,
       l.categoria ? CATEGORIA_ROTULO[l.categoria] : "",
       (l.prioridades ?? []).map((id) => perguntaPorId(id)?.titulo ?? id).join(" | "),
+      l.pontos_trafego, l.percentual_trafego,
+      l.categoria_trafego ? CATEGORIA_TRAFEGO_ROTULO[l.categoria_trafego] : "",
+      (l.prioridades_trafego ?? []).map((id) => perguntaPorId(id)?.titulo ?? id).join(" | "),
+      l.interesse_trafego ? ROTULO_INTERESSE[l.interesse_trafego] : "",
       l.abordagem ? ABORDAGEM_ROTULO[l.abordagem] : "",
       ...PERGUNTAS.map((p) => l.respostas?.[p.id] ?? ""),
+      ...PERGUNTAS_TRAFEGO.map((p) => l.respostas_trafego?.[p.id] ?? ""),
       l.qualificado ? "sim" : "não", l.contato_solicitado_em,
       l.autoriza_mensagens ? "sim" : "não", l.canal_whatsapp ? "sim" : "não", l.canal_email ? "sim" : "não",
       l.autoriza_mensagens_em, l.mensagens_revogadas_em, l.versao_aviso, l.aviso_privacidade_em,
@@ -225,11 +242,12 @@ export function Leads() {
 
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Indicador rotulo="Cadastros" valor={indicadores.cadastros} />
         <Indicador rotulo="Diagnósticos concluídos" valor={indicadores.concluidos} />
         <Indicador rotulo="Leads qualificados" valor={indicadores.qualificados} destaque />
         <Indicador rotulo="Pedidos de conversa" valor={indicadores.pedidos} />
+        <Indicador rotulo="Querem aprender tráfego" valor={indicadores.queremTrafego} />
         <Indicador rotulo="Matrículas" valor={indicadores.matriculas} />
       </div>
 
@@ -271,6 +289,18 @@ export function Leads() {
             <option value="">Com e sem diagnóstico</option>
             <option value="concluido">Diagnóstico concluído</option>
             <option value="pendente">Só cadastro (não concluiu)</option>
+          </select>
+          <select aria-label="Frente prioritária" value={filtros.frente} onChange={(e) => f("frente", e.target.value)} className={campo}>
+            <option value="">Todas as frentes</option>
+            {Object.entries(ABORDAGEM_ROTULO).map(([id, rotulo]) => (
+              <option key={id} value={id}>{rotulo}</option>
+            ))}
+          </select>
+          <select aria-label="Interesse em tráfego pago" value={filtros.interesse} onChange={(e) => f("interesse", e.target.value as Filtros["interesse"])} className={campo}>
+            <option value="">Interesse em tráfego: todos</option>
+            <option value="sim">Quer aprender tráfego</option>
+            <option value="depois">Mais para frente</option>
+            <option value="nao">Agora não</option>
           </select>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <label className="flex items-center gap-2">
@@ -344,8 +374,15 @@ export function Leads() {
                     <td className="px-4 py-3">
                       {l.diagnostico_concluido ? (
                         <>
-                          <p className="font-titulo text-lg font-extrabold">{l.percentual}%</p>
+                          <p className="font-titulo text-lg font-extrabold">
+                            {l.percentual}%
+                            {l.percentual_trafego !== null && (
+                              <span className="ml-1.5 text-sm font-bold text-cinza-texto" title="Tráfego pago">· tráfego {l.percentual_trafego}%</span>
+                            )}
+                          </p>
                           <p className="text-xs text-cinza-texto">{CATEGORIA_ROTULO[l.categoria ?? ""]}</p>
+                          {l.abordagem && <p className="text-xs font-semibold">Prioridade: {ABORDAGEM_CURTA[l.abordagem]}</p>}
+                          {l.interesse_trafego === "sim" && <p className="text-xs text-emerald-700">quer aprender tráfego</p>}
                           {l.qualificado && <span className="mt-0.5 inline-block rounded bg-amarelo px-1.5 py-0.5 text-xs font-bold">qualificado</span>}
                         </>
                       ) : (
@@ -382,11 +419,16 @@ export function Leads() {
                   </div>
                   <span className="font-titulo text-xl font-extrabold">
                     {l.diagnostico_concluido ? `${l.percentual}%` : "—"}
+                    {l.percentual_trafego !== null && (
+                      <span className="block text-right text-xs font-bold text-cinza-texto">tráfego {l.percentual_trafego}%</span>
+                    )}
                   </span>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} />
                   {l.qualificado && <span className="rounded bg-amarelo px-1.5 py-0.5 text-xs font-bold">qualificado</span>}
+                  {l.abordagem && <span className="text-xs font-semibold">{ABORDAGEM_CURTA[l.abordagem]}</span>}
+                  {l.interesse_trafego === "sim" && <span className="text-xs text-emerald-700">quer aprender tráfego</span>}
                   <span className="text-xs text-cinza-texto">{l.origem}</span>
                 </div>
                 <div className="mt-3 flex gap-2">

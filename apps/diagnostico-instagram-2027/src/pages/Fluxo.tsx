@@ -1,4 +1,4 @@
-// Fluxo público: Início → Cadastro → Sete perguntas → Resultado → Mentoria / conversa.
+// Fluxo público: Início → Cadastro → Perguntas (perfil + tráfego) → Resultado → Mentoria / conversa.
 import { useEffect, useRef, useState } from "react";
 import { Layout } from "../components/Layout";
 import { Inicio } from "./Inicio";
@@ -6,7 +6,7 @@ import { Cadastro } from "./Cadastro";
 import { Questionario } from "./Questionario";
 import { Resultado } from "./Resultado";
 import { Conversao } from "./Conversao";
-import { PERGUNTAS, respostasCompletas, type Respostas, type Valor } from "../lib/diagnostico";
+import { ITENS_QUESTIONARIO, respostasCompletas, separarRespostas, type Respostas, type Valor } from "../lib/diagnostico";
 import { CADASTRO_VAZIO, type DadosCadastro } from "../lib/validacao";
 import { registrarLead, salvarDiagnostico, type Sessao } from "../lib/api";
 import { mensagemDeErro } from "../lib/servidor";
@@ -101,14 +101,14 @@ export function Fluxo() {
   };
 
   const responder = (valor: Valor) => {
-    const p = PERGUNTAS[atual.current.indice];
+    const p = ITENS_QUESTIONARIO[atual.current.indice];
     setEstado((e) => ({ ...e, respostas: { ...e.respostas, [p.id]: valor } }));
   };
 
   const avancar = async () => {
     const e = atual.current;
-    if (e.respostas[PERGUNTAS[e.indice].id] === undefined) return;
-    if (e.indice < PERGUNTAS.length - 1) {
+    if (e.respostas[ITENS_QUESTIONARIO[e.indice].id] === undefined) return;
+    if (e.indice < ITENS_QUESTIONARIO.length - 1) {
       atualizar({ indice: e.indice + 1 });
       return;
     }
@@ -116,7 +116,7 @@ export function Fluxo() {
     setEnviando(true);
     setErro("");
     try {
-      await salvarDiagnostico(e.sessao, e.respostas);
+      await salvarDiagnostico(e.sessao, separarRespostas(e.respostas));
       atualizar({ etapa: "resultado", concluido: true });
     } catch (err) {
       setErro(mensagemDeErro(err));
@@ -180,7 +180,11 @@ export function Fluxo() {
 
       {etapa === "resultado" && respostasCompletas(estado.respostas) && (
         <>
-          <Resultado respostas={estado.respostas} aoRefazer={refazer} />
+          <Resultado
+            respostas={separarRespostas(estado.respostas).perfil}
+            trafego={separarRespostas(estado.respostas).trafego}
+            aoRefazer={refazer}
+          />
           <Conversao
             sessao={estado.sessao}
             modo={estado.sessao?.demo ? "demo" : "sessao"}

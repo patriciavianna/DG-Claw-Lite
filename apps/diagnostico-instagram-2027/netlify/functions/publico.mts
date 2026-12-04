@@ -48,10 +48,16 @@ export default async (req: Request) => {
     if (rota === "/api/diagnostico") {
       const s = sessao(corpo);
       if (!s) return erro("Cadastro não encontrado. Recomece o diagnóstico.", 403);
-      const respostas = corpo.respostas && typeof corpo.respostas === "object" ? corpo.respostas : null;
-      if (!respostas) return erro("Respostas inválidas.", 400);
+      const objeto = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
+      const respostas = objeto(corpo.respostas);
+      const respostasTrafego = objeto(corpo.respostasTrafego);
+      if (!respostas || !respostasTrafego) return erro("Respostas inválidas.", 400);
       const [linha] = await db.sql<{ r: unknown }>`
-        select salvar_diagnostico(${s.leadId}::uuid, ${s.token}, ${JSON.stringify(respostas)}::jsonb) as r`;
+        select salvar_diagnostico(
+          ${s.leadId}::uuid, ${s.token},
+          ${JSON.stringify(respostas)}::jsonb, ${JSON.stringify(respostasTrafego)}::jsonb,
+          ${texto(corpo.interesse, 10)}
+        ) as r`;
       return json(linha.r);
     }
 

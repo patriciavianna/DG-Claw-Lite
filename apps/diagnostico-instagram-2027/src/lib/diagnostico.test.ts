@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  ITENS_QUESTIONARIO,
   PERGUNTAS,
+  PERGUNTAS_TRAFEGO,
   calcularResultado,
+  calcularTrafego,
   codificarRespostas,
+  decodificarCompartilhado,
   decodificarRespostas,
+  frentePrioritaria,
+  respostasCompletas,
+  separarRespostas,
   type PerguntaId,
   type Valor,
 } from "./diagnostico";
@@ -75,6 +82,56 @@ describe("pontuação e categorias", () => {
     expect(decodificarRespostas("2101201")).toEqual(resp);
     expect(decodificarRespostas("21012013")).toBeNull();
     expect(decodificarRespostas("<script>")).toBeNull();
+  });
+});
+
+describe("frente de tráfego pago", () => {
+  const t = (codigo: string) => decodificarCompartilhado("2222222" + codigo)!.trafego!;
+
+  it("tem 4 perguntas pontuadas, 2/1/0, e 12 itens no questionário (o último sem nota)", () => {
+    expect(PERGUNTAS_TRAFEGO).toHaveLength(4);
+    for (const p of PERGUNTAS_TRAFEGO) expect(p.opcoes.map((o) => o.valor)).toEqual([2, 1, 0]);
+    expect(ITENS_QUESTIONARIO).toHaveLength(12);
+    expect(ITENS_QUESTIONARIO.at(-1)!.id).toBe("interesse");
+  });
+
+  it("faixas: até 40% iniciando, até 75% em desenvolvimento, acima estruturado", () => {
+    expect(calcularTrafego(t("0000")).categoria.id).toBe("iniciando");
+    expect(calcularTrafego(t("2100")).percentual).toBe(38); // 3/8
+    expect(calcularTrafego(t("2100")).categoria.id).toBe("iniciando");
+    expect(calcularTrafego(t("2200")).percentual).toBe(50);
+    expect(calcularTrafego(t("2210")).percentual).toBe(63);
+    expect(calcularTrafego(t("2220")).categoria.id).toBe("desenvolvimento"); // 75%
+    expect(calcularTrafego(t("2221")).categoria.id).toBe("estruturado"); // 88%
+  });
+
+  it("prioridades: zeros antes de uns, desempate medição > público > orçamento > experiência", () => {
+    // ordem do questionário: anuncios, publico, medicao, orcamento
+    expect(calcularTrafego(t("0000")).prioridades.map((p) => p.pergunta.id)).toEqual(["medicao", "publico", "orcamento"]);
+    expect(calcularTrafego(t("1102")).prioridades.map((p) => p.pergunta.id)).toEqual(["medicao", "publico", "anuncios"]);
+  });
+
+  it("frente prioritária pelas duas notas (até 75% = precisa)", () => {
+    expect(frentePrioritaria(43, 50)).toBe("ambas");
+    expect(frentePrioritaria(75, 88)).toBe("organizacao");
+    expect(frentePrioritaria(79, 75)).toBe("trafego");
+    expect(frentePrioritaria(79, 88)).toBe("otimizacao");
+  });
+
+  it("separa as respostas e exige as 12", () => {
+    const todas = { ...r("2101201"), ...t("1020"), interesse: 2 } as const;
+    expect(respostasCompletas(todas)).toBe(true);
+    expect(respostasCompletas({ ...r("2101201"), ...t("1020") })).toBe(false);
+    const s = separarRespostas(todas);
+    expect(s.interesse).toBe("sim");
+    expect(Object.keys(s.trafego)).toEqual(["anuncios", "publico", "medicao", "orcamento"]);
+  });
+
+  it("link de compartilhamento com as duas frentes; links antigos continuam valendo", () => {
+    expect(codificarRespostas(r("2101201"), t("1020"))).toBe("21012011020");
+    expect(decodificarCompartilhado("21012011020")!.trafego).toEqual(t("1020"));
+    expect(decodificarCompartilhado("2101201")!.trafego).toBeNull();
+    expect(decodificarCompartilhado("210120110")).toBeNull();
   });
 });
 

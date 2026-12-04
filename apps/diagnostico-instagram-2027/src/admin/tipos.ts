@@ -1,4 +1,4 @@
-import type { PerguntaId, Valor } from "../lib/diagnostico";
+import type { Interesse, PerguntaId, TrafegoId, Valor } from "../lib/diagnostico";
 
 export type Status = "novo" | "contatado" | "interessado" | "reuniao_solicitada" | "matriculado";
 
@@ -18,9 +18,25 @@ export const CATEGORIA_ROTULO: Record<string, string> = {
   boa_base: "Boa base inicial",
 };
 
+export const CATEGORIA_TRAFEGO_ROTULO: Record<string, string> = {
+  iniciando: "Iniciando",
+  desenvolvimento: "Em desenvolvimento",
+  estruturado: "Estruturado",
+};
+
+/** Frente prioritária (mesma regra do banco). Leads antigos, sem tráfego, só têm organizacao/trafego. */
 export const ABORDAGEM_ROTULO: Record<string, string> = {
+  ambas: "Perfil e tráfego · as duas mentoras",
   organizacao: "Organização do perfil · Patrícia Vianna",
   trafego: "Tráfego pago · Patrícia Penha",
+  otimizacao: "Otimização · as duas mentoras",
+};
+
+export const ABORDAGEM_CURTA: Record<string, string> = {
+  ambas: "Perfil + tráfego",
+  organizacao: "Perfil",
+  trafego: "Tráfego",
+  otimizacao: "Otimização",
 };
 
 export interface Lead {
@@ -57,6 +73,12 @@ export interface Lead {
   categoria: string | null;
   prioridades: string[] | null;
   concluido_em: string | null;
+  respostas_trafego: Record<TrafegoId, Valor> | null;
+  pontos_trafego: number | null;
+  percentual_trafego: number | null;
+  categoria_trafego: string | null;
+  prioridades_trafego: string[] | null;
+  interesse_trafego: Interesse | null;
   vezes_refeito: number;
   diagnostico_concluido: boolean;
   abordagem: string | null;

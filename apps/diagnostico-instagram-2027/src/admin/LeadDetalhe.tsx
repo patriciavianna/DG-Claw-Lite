@@ -2,10 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao } from "../components/ui";
-import { PERGUNTAS, calcularResultado, perguntaPorId, respostasCompletas } from "../lib/diagnostico";
+import {
+  PERGUNTAS,
+  PERGUNTAS_TRAFEGO,
+  ROTULO_INTERESSE,
+  calcularResultado,
+  calcularTrafego,
+  perfilCompleto,
+  perguntaPorId,
+  trafegoCompleto,
+  type Pergunta,
+  type PerguntaId,
+  type TrafegoId,
+  type Valor,
+} from "../lib/diagnostico";
 import {
   ABORDAGEM_ROTULO,
   CATEGORIA_ROTULO,
+  CATEGORIA_TRAFEGO_ROTULO,
   dataHora,
   formatarWhatsapp,
   linkInstagram,
@@ -31,6 +45,34 @@ function descreverEvento(e: Evento): string {
   if (e.evento === "mensagens_revogadas") return "Autorização de mensagens retirada";
   if (e.evento === "contato_solicitado") return "Pediu para conversar com a equipe";
   return e.evento;
+}
+
+function Respostas<Id extends PerguntaId | TrafegoId>({
+  perguntas,
+  respostas,
+}: {
+  perguntas: Pergunta<Id>[];
+  respostas: Record<Id, Valor>;
+}) {
+  return (
+    <ol className="mt-2 space-y-2">
+      {perguntas.map((p) => {
+        const v = respostas[p.id];
+        const op = p.opcoes.find((o) => o.valor === v);
+        return (
+          <li key={p.id} className="rounded-xl bg-cinza p-3 text-sm">
+            <p className="font-semibold">{p.numero}. {p.titulo}</p>
+            <p className="mt-0.5 flex items-start justify-between gap-3">
+              <span>{op ? `${op.letra}. ${op.texto}` : "—"}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${v === 2 ? "bg-emerald-100 text-emerald-800" : v === 1 ? "bg-amber-100 text-amber-900" : "bg-red-100 text-red-800"}`}>
+                {v} pt
+              </span>
+            </p>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
@@ -69,7 +111,8 @@ export function LeadDetalhe({
       .catch(() => setHistorico([]));
   }, [lead.id, lead.status, lead.autoriza_mensagens]);
 
-  const resultado = lead.respostas && respostasCompletas(lead.respostas) ? calcularResultado(lead.respostas) : null;
+  const resultado = perfilCompleto(lead.respostas) ? calcularResultado(lead.respostas) : null;
+  const trafego = trafegoCompleto(lead.respostas_trafego) ? calcularTrafego(lead.respostas_trafego) : null;
 
   const salvarObs = async () => {
     setSalvando(true);
@@ -167,30 +210,14 @@ export function LeadDetalhe({
               <p className="mt-1 text-sm text-cinza-texto">Concluído em {dataHora(lead.concluido_em)}</p>
               {lead.abordagem && (
                 <p className="mt-3 rounded-xl bg-amarelo/25 px-3 py-2 text-sm">
-                  <strong>Abordagem sugerida:</strong> {ABORDAGEM_ROTULO[lead.abordagem]}
+                  <strong>Frente prioritária:</strong> {ABORDAGEM_ROTULO[lead.abordagem]}
                 </p>
               )}
 
-              <h4 className="mt-4 text-sm font-bold">Respostas</h4>
-              <ol className="mt-2 space-y-2">
-                {PERGUNTAS.map((p) => {
-                  const v = lead.respostas![p.id];
-                  const op = p.opcoes.find((o) => o.valor === v);
-                  return (
-                    <li key={p.id} className="rounded-xl bg-cinza p-3 text-sm">
-                      <p className="font-semibold">{p.numero}. {p.titulo}</p>
-                      <p className="mt-0.5 flex items-start justify-between gap-3">
-                        <span>{op ? `${op.letra}. ${op.texto}` : "—"}</span>
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${v === 2 ? "bg-emerald-100 text-emerald-800" : v === 1 ? "bg-amber-100 text-amber-900" : "bg-red-100 text-red-800"}`}>
-                          {v} pt
-                        </span>
-                      </p>
-                    </li>
-                  );
-                })}
-              </ol>
+              <h4 className="mt-4 text-sm font-bold">Respostas · organização do perfil</h4>
+              <Respostas perguntas={PERGUNTAS} respostas={lead.respostas!} />
 
-              <h4 className="mt-4 text-sm font-bold">Recomendações apresentadas</h4>
+              <h4 className="mt-4 text-sm font-bold">Recomendações apresentadas · perfil</h4>
               <p className="mt-1 text-sm font-medium">{resultado.categoria.titulo}</p>
               <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm">
                 {(lead.prioridades?.length ? lead.prioridades : []).map((id) => {
@@ -204,9 +231,43 @@ export function LeadDetalhe({
                 {resultado.todasPositivas && <li>Recomendações de otimização e revisão contínua (todas as respostas positivas).</li>}
               </ol>
               <p className="mt-3 text-xs text-cinza-texto">Checklist: {resultado.checklist.join(" · ")}</p>
+
+              <h4 className="mt-6 border-t border-cinza-borda pt-4 font-bold">Tráfego pago</h4>
+              {trafego && lead.percentual_trafego !== null ? (
+                <>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+                    <span className="font-titulo text-3xl font-extrabold">{lead.percentual_trafego}%</span>
+                    <span className="text-sm text-cinza-texto">
+                      {lead.pontos_trafego}/8 pontos · {CATEGORIA_TRAFEGO_ROTULO[lead.categoria_trafego ?? ""]}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm">
+                    <strong>Quer aprender tráfego pago?</strong>{" "}
+                    {lead.interesse_trafego ? ROTULO_INTERESSE[lead.interesse_trafego] : "—"}
+                  </p>
+                  <Respostas perguntas={PERGUNTAS_TRAFEGO} respostas={lead.respostas_trafego!} />
+                  {(lead.prioridades_trafego?.length ?? 0) > 0 && (
+                    <>
+                      <h4 className="mt-4 text-sm font-bold">Recomendações apresentadas · tráfego</h4>
+                      <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm">
+                        {lead.prioridades_trafego!.map((id) => (
+                          <li key={id}>
+                            <strong>{perguntaPorId(id)?.titulo}:</strong>{" "}
+                            {trafego.prioridades.find((x) => x.pergunta.id === id)?.recomendacao}
+                          </li>
+                        ))}
+                      </ol>
+                    </>
+                  )}
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-cinza-texto">
+                  Diagnóstico feito antes das perguntas de tráfego pago existirem.
+                </p>
+              )}
             </>
           ) : (
-            <p className="text-sm text-cinza-texto">Fez o cadastro, mas ainda não concluiu as sete perguntas.</p>
+            <p className="text-sm text-cinza-texto">Fez o cadastro, mas ainda não concluiu as perguntas.</p>
           )}
         </section>
 

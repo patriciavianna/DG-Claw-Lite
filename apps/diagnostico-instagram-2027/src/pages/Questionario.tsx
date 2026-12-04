@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Aviso, BarraProgresso, Botao, Cartao } from "../components/ui";
-import { PERGUNTAS, type Respostas, type Valor } from "../lib/diagnostico";
+import { ITENS_QUESTIONARIO, type Respostas, type Valor } from "../lib/diagnostico";
 
 export function Questionario({
   indice,
@@ -20,9 +20,10 @@ export function Questionario({
   enviando: boolean;
   erroEnvio: string;
 }) {
-  const pergunta = PERGUNTAS[indice];
+  const pergunta = ITENS_QUESTIONARIO[indice];
   const escolhida = respostas[pergunta.id];
-  const ultima = indice === PERGUNTAS.length - 1;
+  const ultima = indice === ITENS_QUESTIONARIO.length - 1;
+  const inicioTrafego = indice > 0 && pergunta.frente === "trafego" && ITENS_QUESTIONARIO[indice - 1].frente === "perfil";
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const avancoAgendado = useRef<number | undefined>(undefined);
 
@@ -34,11 +35,19 @@ export function Questionario({
 
   return (
     <section aria-labelledby="enunciado">
-      <BarraProgresso atual={indice + 1} total={PERGUNTAS.length} />
+      <BarraProgresso atual={indice + 1} total={ITENS_QUESTIONARIO.length} />
+
+      {inicioTrafego && (
+        <p className="mt-5 animate-surgir rounded-2xl bg-amarelo/20 px-4 py-3 text-sm leading-relaxed">
+          <strong>Parte 2 · Tráfego pago.</strong> Agora, algumas perguntas rápidas sobre anúncios. Não existe
+          resposta certa: se você nunca anunciou, tudo bem.
+        </p>
+      )}
 
       <Cartao className="mt-5 animate-surgir" key={pergunta.id}>
         <p className="text-xs font-bold uppercase tracking-wider text-cinza-texto">
-          Pergunta {pergunta.numero} · {pergunta.titulo}
+          {pergunta.frente === "perfil" ? "Perfil" : "Tráfego pago"} · Pergunta {pergunta.numero} ·{" "}
+          {pergunta.titulo}
         </p>
         <h1
           id="enunciado"

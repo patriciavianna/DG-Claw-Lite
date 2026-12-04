@@ -1,7 +1,10 @@
 // Regras do diagnóstico: perguntas, pontuação, categorias e recomendações.
 // Tudo por regras transparentes, sem inteligência artificial.
-// A mesma regra de pontuação existe no banco (função calcular_diagnostico);
-// o resultado gravado é o calculado no servidor.
+// Duas frentes, como a mentoria: organização do perfil (7 perguntas) e
+// tráfego pago (4 perguntas), cada uma com a própria nota. Uma pergunta final
+// sobre interesse em aprender tráfego não vale ponto (só qualifica o lead).
+// A mesma regra de pontuação existe no banco (calcular_diagnostico e
+// calcular_trafego); o resultado gravado é o calculado no servidor.
 
 export type PerguntaId =
   | "oferta"
@@ -12,6 +15,12 @@ export type PerguntaId =
   | "conversao"
   | "ia";
 
+export type TrafegoId = "anuncios" | "publico" | "medicao" | "orcamento";
+
+export type ChaveResposta = PerguntaId | TrafegoId | "interesse";
+
+export type Frente = "perfil" | "trafego";
+
 export type Valor = 0 | 1 | 2;
 
 export interface Opcao {
@@ -20,12 +29,17 @@ export interface Opcao {
   valor: Valor;
 }
 
-export interface Pergunta {
-  id: PerguntaId;
+export interface ItemQuestionario {
+  id: ChaveResposta;
   numero: number;
+  frente: Frente;
   titulo: string;
   enunciado: string;
   opcoes: Opcao[];
+}
+
+export interface Pergunta<Id extends ChaveResposta = PerguntaId> extends ItemQuestionario {
+  id: Id;
   /** Item curto para o checklist de melhorias. */
   checklist: string;
   /** Frase exibida em "pontos fortes" quando a resposta vale 2. */
@@ -40,6 +54,7 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: "oferta",
     numero: 1,
+    frente: "perfil",
     titulo: "Clareza da oferta",
     enunciado: "Quando alguém entra no Instagram da sua empresa, consegue entender o que você vende?",
     opcoes: [
@@ -57,6 +72,7 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: "bio",
     numero: 2,
+    frente: "perfil",
     titulo: "Bio estratégica",
     enunciado: "Sua bio explica para quem você trabalha e como entrar em contato?",
     opcoes: [
@@ -74,6 +90,7 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: "destaques",
     numero: 3,
+    frente: "perfil",
     titulo: "Destaques e posts fixados",
     enunciado: "Seus destaques e posts fixados ajudam a responder às dúvidas dos possíveis clientes?",
     opcoes: [
@@ -91,6 +108,7 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: "conteudo",
     numero: 4,
+    frente: "perfil",
     titulo: "Conteúdo estratégico",
     enunciado: "Suas postagens têm objetivos definidos dentro da estratégia comercial?",
     opcoes: [
@@ -108,6 +126,7 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: "confianca",
     numero: 5,
+    frente: "perfil",
     titulo: "Confiança",
     enunciado: "Seu perfil apresenta informações que ajudam o cliente a confiar no seu negócio?",
     opcoes: [
@@ -125,6 +144,7 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: "conversao",
     numero: 6,
+    frente: "perfil",
     titulo: "Caminho de conversão",
     enunciado: "Quem chega pelo Instagram encontra um caminho simples para pedir informações ou comprar?",
     opcoes: [
@@ -142,6 +162,7 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: "ia",
     numero: 7,
+    frente: "perfil",
     titulo: "Planejamento e IA",
     enunciado: "Você utiliza inteligência artificial e um planejamento para facilitar sua divulgação?",
     opcoes: [
@@ -243,10 +264,204 @@ export const RECOMENDACOES_OTIMIZACAO: { titulo: string; texto: string }[] = [
 export const AVISO_DIAGNOSTICO =
   "Este é um diagnóstico inicial, baseado nas respostas declaradas por você. Não é uma auditoria técnica da conta e não substitui uma análise complementar antes de investir em anúncios. Não há promessa de vendas, faturamento ou retorno sobre investimento.";
 
-export type Respostas = Partial<Record<PerguntaId, Valor>>;
+// ---------------------------------------------------------------------------
+// Frente 2: tráfego pago (Patrícia Penha)
+// ---------------------------------------------------------------------------
 
-export interface Prioridade {
-  pergunta: Pergunta;
+export const PERGUNTAS_TRAFEGO: Pergunta<TrafegoId>[] = [
+  {
+    id: "anuncios",
+    numero: 8,
+    frente: "trafego",
+    titulo: "Experiência com anúncios",
+    enunciado: "Você já investiu em anúncios no Instagram?",
+    opcoes: [
+      { letra: "A", texto: "Invisto com planejamento e objetivo definido.", valor: 2 },
+      { letra: "B", texto: "Já impulsionei pelo botão, sem estratégia.", valor: 1 },
+      { letra: "C", texto: "Nunca anunciei.", valor: 0 },
+    ],
+    checklist: "Definir o objetivo dos anúncios",
+    pontoForte: "Você já anuncia com planejamento e objetivo definido.",
+    recomendacaoZero:
+      "Antes do primeiro anúncio, organize o perfil e defina um objetivo simples, como receber mensagens no WhatsApp. Comece com um valor pequeno e um período de teste definido.",
+    recomendacaoUm:
+      "Troque o botão “Impulsionar” por campanhas com objetivo definido (mensagens, visitas ao perfil ou vendas), para que o anúncio chegue às pessoas certas.",
+  },
+  {
+    id: "publico",
+    numero: 9,
+    frente: "trafego",
+    titulo: "Público dos anúncios",
+    enunciado: "Você sabe escolher para quem o seu anúncio vai aparecer?",
+    opcoes: [
+      { letra: "A", texto: "Sei definir público, região e interesses.", valor: 2 },
+      { letra: "B", texto: "Uso o público que o Instagram sugere.", valor: 1 },
+      { letra: "C", texto: "Não sei como fazer.", valor: 0 },
+    ],
+    checklist: "Definir o público dos anúncios",
+    pontoForte: "Você sabe escolher para quem o seu anúncio aparece.",
+    recomendacaoZero:
+      "Descreva quem é o seu cliente: região, faixa de idade, interesses e o problema que você resolve. Essa descrição é a base para configurar o público do anúncio.",
+    recomendacaoUm:
+      "Em vez de aceitar o público sugerido, configure região, idade e interesses de acordo com o seu cliente ideal e compare os resultados.",
+  },
+  {
+    id: "medicao",
+    numero: 10,
+    frente: "trafego",
+    titulo: "Medição de resultados",
+    enunciado: "Você sabe se o dinheiro investido em anúncios trouxe clientes?",
+    opcoes: [
+      { letra: "A", texto: "Acompanho as mensagens e vendas geradas.", valor: 2 },
+      { letra: "B", texto: "Olho só curtidas e alcance.", valor: 1 },
+      { letra: "C", texto: "Não acompanho ou nunca anunciei.", valor: 0 },
+    ],
+    checklist: "Acompanhar mensagens e vendas geradas pelos anúncios",
+    pontoForte: "Você acompanha as mensagens e vendas que os anúncios trazem.",
+    recomendacaoZero:
+      "Antes de investir, defina como vai medir o resultado: quantas mensagens, pedidos ou vendas vieram do anúncio. Pergunte também ao cliente como ele conheceu você.",
+    recomendacaoUm:
+      "Curtidas e alcance não mostram se o anúncio deu retorno. Acompanhe também as mensagens recebidas, os pedidos e as vendas, e compare com o valor investido.",
+  },
+  {
+    id: "orcamento",
+    numero: 11,
+    frente: "trafego",
+    titulo: "Orçamento e objetivo",
+    enunciado: "Você tem um valor e um objetivo definidos para investir em anúncios?",
+    opcoes: [
+      { letra: "A", texto: "Sim, tenho valor mensal e objetivo claros.", valor: 2 },
+      { letra: "B", texto: "Invisto quando sobra dinheiro.", valor: 1 },
+      { letra: "C", texto: "Não tenho.", valor: 0 },
+    ],
+    checklist: "Definir valor mensal e objetivo para os anúncios",
+    pontoForte: "Você tem valor e objetivo definidos para os anúncios.",
+    recomendacaoZero:
+      "Defina um valor mensal que caiba no seu caixa e um objetivo para ele. Investir com regularidade, mesmo pouco, ensina mais do que investir muito de vez em quando.",
+    recomendacaoUm:
+      "Transforme o investimento esporádico em um valor mensal fixo, com objetivo e prazo para avaliar se valeu a pena.",
+  },
+];
+
+/** Desempate das prioridades de tráfego: medição, público, orçamento, experiência. */
+export const ORDEM_PRIORIDADE_TRAFEGO: TrafegoId[] = ["medicao", "publico", "orcamento", "anuncios"];
+
+export const PONTUACAO_MAXIMA_TRAFEGO = PERGUNTAS_TRAFEGO.length * 2; // 8
+
+export type Interesse = "sim" | "depois" | "nao";
+
+/** Pergunta final, sem pontuação: serve para qualificar o lead no painel. */
+export const PERGUNTA_INTERESSE: ItemQuestionario = {
+  id: "interesse",
+  numero: 12,
+  frente: "trafego",
+  titulo: "Seu interesse",
+  enunciado: "Você gostaria de aprender a atrair clientes com tráfego pago?",
+  opcoes: [
+    { letra: "A", texto: "Sim, quero aprender.", valor: 2 },
+    { letra: "B", texto: "Talvez mais para frente.", valor: 1 },
+    { letra: "C", texto: "Agora não.", valor: 0 },
+  ],
+};
+
+export const INTERESSE_POR_VALOR: Record<Valor, Interesse> = { 2: "sim", 1: "depois", 0: "nao" };
+
+export const ROTULO_INTERESSE: Record<Interesse, string> = {
+  sim: "Quer aprender",
+  depois: "Mais para frente",
+  nao: "Agora não",
+};
+
+/** Ordem em que as perguntas aparecem: 7 do perfil, 4 de tráfego e a de interesse. */
+export const ITENS_QUESTIONARIO: ItemQuestionario[] = [...PERGUNTAS, ...PERGUNTAS_TRAFEGO, PERGUNTA_INTERESSE];
+
+export type CategoriaTrafegoId = "iniciando" | "desenvolvimento" | "estruturado";
+
+export interface CategoriaTrafego {
+  id: CategoriaTrafegoId;
+  rotulo: string;
+  titulo: string;
+  texto: string;
+}
+
+export const CATEGORIAS_TRAFEGO: Record<CategoriaTrafegoId, CategoriaTrafego> = {
+  iniciando: {
+    id: "iniciando",
+    rotulo: "Iniciando",
+    titulo: "Tráfego pago: você está começando.",
+    texto:
+      "Você está dando os primeiros passos nos anúncios. Com planejamento, dá para começar com segurança e sem desperdiçar dinheiro.",
+  },
+  desenvolvimento: {
+    id: "desenvolvimento",
+    rotulo: "Em desenvolvimento",
+    titulo: "Tráfego pago: em desenvolvimento.",
+    texto:
+      "Você já tem alguma experiência com anúncios. Agora vale organizar público, orçamento e acompanhamento para saber o que realmente traz clientes.",
+  },
+  estruturado: {
+    id: "estruturado",
+    rotulo: "Estruturado",
+    titulo: "Tráfego pago: base estruturada.",
+    texto:
+      "Você já anuncia com planejamento. O próximo passo é acompanhar os resultados de perto e ajustar as campanhas com regularidade.",
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Conclusão: qual frente vem primeiro (texto acolhedor para o participante;
+// no painel aparece como "Prioridade: …").
+// ---------------------------------------------------------------------------
+
+export type FrentePrioritaria = "ambas" | "organizacao" | "trafego" | "otimizacao";
+
+export const CONCLUSOES: Record<FrentePrioritaria, { titulo: string; texto: string; painel: string }> = {
+  ambas: {
+    titulo: "Seu próximo passo: primeiro o perfil, depois os anúncios.",
+    texto:
+      "Você está no momento ideal para estruturar sua divulgação do jeito certo: primeiro o perfil, depois os anúncios. A mentoria trabalha essas duas etapas.",
+    painel: "Prioridade: perfil e tráfego",
+  },
+  organizacao: {
+    titulo: "Seu próximo passo: organizar o perfil.",
+    texto:
+      "Antes de investir mais em anúncios, vale organizar o seu perfil. Assim, cada visitante que chegar encontra o que precisa para virar cliente.",
+    painel: "Prioridade: organização do perfil",
+  },
+  trafego: {
+    titulo: "Seu próximo passo: aprender tráfego pago.",
+    texto:
+      "Seu perfil já está preparado para receber visitantes. O próximo passo é aprender a atrair mais pessoas com tráfego pago, com planejamento.",
+    painel: "Prioridade: tráfego pago",
+  },
+  otimizacao: {
+    titulo: "Seu próximo passo: ajustar os detalhes.",
+    texto:
+      "Você já tem uma boa estrutura. Agora é hora de ajustar os detalhes e acompanhar os resultados para investir com mais segurança.",
+    painel: "Prioridade: otimização",
+  },
+};
+
+/** Mesma regra da função _frente_prioritaria do banco. "Precisa" = até 75%. */
+export function frentePrioritaria(percentualPerfil: number, percentualTrafego: number): FrentePrioritaria {
+  const perfil = percentualPerfil <= 75;
+  const trafego = percentualTrafego <= 75;
+  if (perfil && trafego) return "ambas";
+  if (perfil) return "organizacao";
+  if (trafego) return "trafego";
+  return "otimizacao";
+}
+
+// ---------------------------------------------------------------------------
+// Cálculo
+// ---------------------------------------------------------------------------
+
+export type Respostas = Partial<Record<ChaveResposta, Valor>>;
+export type RespostasPerfil = Record<PerguntaId, Valor>;
+export type RespostasTrafego = Record<TrafegoId, Valor>;
+
+export interface Prioridade<Id extends ChaveResposta = PerguntaId> {
+  pergunta: Pergunta<Id>;
   valor: Valor;
   recomendacao: string;
 }
@@ -261,8 +476,32 @@ export interface ResultadoDiagnostico {
   todasPositivas: boolean;
 }
 
-export function respostasCompletas(r: Respostas): r is Record<PerguntaId, Valor> {
-  return PERGUNTAS.every((p) => r[p.id] === 0 || r[p.id] === 1 || r[p.id] === 2);
+export interface ResultadoTrafego {
+  pontos: number;
+  percentual: number;
+  categoria: CategoriaTrafego;
+  prioridades: Prioridade<TrafegoId>[];
+  pontosFortes: Pergunta<TrafegoId>[];
+  checklist: string[];
+}
+
+/** Todas as 12 respostas (perfil, tráfego e interesse) estão preenchidas. */
+export function respostasCompletas(r: Respostas): r is Record<ChaveResposta, Valor> {
+  return ITENS_QUESTIONARIO.every((p) => r[p.id] === 0 || r[p.id] === 1 || r[p.id] === 2);
+}
+
+export function perfilCompleto(r: Partial<Record<string, unknown>> | null | undefined): r is RespostasPerfil {
+  return !!r && PERGUNTAS.every((p) => r[p.id] === 0 || r[p.id] === 1 || r[p.id] === 2);
+}
+
+export function trafegoCompleto(r: Partial<Record<string, unknown>> | null | undefined): r is RespostasTrafego {
+  return !!r && PERGUNTAS_TRAFEGO.every((p) => r[p.id] === 0 || r[p.id] === 1 || r[p.id] === 2);
+}
+
+export function separarRespostas(r: Record<ChaveResposta, Valor>) {
+  const perfil = Object.fromEntries(PERGUNTAS.map((p) => [p.id, r[p.id]])) as RespostasPerfil;
+  const trafego = Object.fromEntries(PERGUNTAS_TRAFEGO.map((p) => [p.id, r[p.id]])) as RespostasTrafego;
+  return { perfil, trafego, interesse: INTERESSE_POR_VALOR[r.interesse] };
 }
 
 export function categoriaPorPercentual(percentual: number): Categoria {
@@ -271,23 +510,34 @@ export function categoriaPorPercentual(percentual: number): Categoria {
   return CATEGORIAS.boa_base;
 }
 
-export function calcularResultado(r: Record<PerguntaId, Valor>): ResultadoDiagnostico {
-  const pontos = PERGUNTAS.reduce((soma, p) => soma + r[p.id], 0);
-  const percentual = Math.round((pontos / PONTUACAO_MAXIMA) * 100);
-  const categoria = categoriaPorPercentual(percentual);
+export function categoriaTrafegoPorPercentual(percentual: number): CategoriaTrafego {
+  if (percentual <= 40) return CATEGORIAS_TRAFEGO.iniciando;
+  if (percentual <= 75) return CATEGORIAS_TRAFEGO.desenvolvimento;
+  return CATEGORIAS_TRAFEGO.estruturado;
+}
 
-  const fracas = PERGUNTAS.filter((p) => r[p.id] < 2).sort(
-    (a, b) =>
-      r[a.id] - r[b.id] || ORDEM_PRIORIDADE.indexOf(a.id) - ORDEM_PRIORIDADE.indexOf(b.id),
-  );
-
-  const prioridades: Prioridade[] = fracas.slice(0, 3).map((p) => ({
+/** Regra comum às duas frentes: 0 ponto antes de 1 ponto, desempate pela ordem dada, até 3. */
+function calcularFrente<Id extends PerguntaId | TrafegoId>(
+  perguntas: Pergunta<Id>[],
+  ordem: Id[],
+  r: Record<Id, Valor>,
+) {
+  const pontos = perguntas.reduce((soma, p) => soma + r[p.id], 0);
+  const percentual = Math.round((pontos / (perguntas.length * 2)) * 100);
+  const fracas = perguntas
+    .filter((p) => r[p.id] < 2)
+    .sort((a, b) => r[a.id] - r[b.id] || ordem.indexOf(a.id) - ordem.indexOf(b.id));
+  const prioridades: Prioridade<Id>[] = fracas.slice(0, 3).map((p) => ({
     pergunta: p,
     valor: r[p.id],
     recomendacao: r[p.id] === 0 ? p.recomendacaoZero : p.recomendacaoUm,
   }));
+  return { pontos, percentual, fracas, prioridades, pontosFortes: perguntas.filter((p) => r[p.id] === 2) };
+}
 
-  const pontosFortes = PERGUNTAS.filter((p) => r[p.id] === 2);
+export function calcularResultado(r: RespostasPerfil): ResultadoDiagnostico {
+  const { pontos, percentual, fracas, prioridades, pontosFortes } = calcularFrente(PERGUNTAS, ORDEM_PRIORIDADE, r);
+  const categoria = categoriaPorPercentual(percentual);
 
   // Checklist: itens gerais da categoria + um item por resposta com 0 ou 1 ponto, sem repetição.
   const checklist: string[] = [...categoria.checklistGeral];
@@ -315,24 +565,57 @@ export function calcularResultado(r: Record<PerguntaId, Valor>): ResultadoDiagno
   };
 }
 
-// ---------------------------------------------------------------------------
-// Compartilhamento: o link carrega só as 7 respostas (ex.: ?r=2101210),
-// nunca nome, telefone, e-mail ou Instagram.
-// ---------------------------------------------------------------------------
-
-export function codificarRespostas(r: Record<PerguntaId, Valor>): string {
-  return PERGUNTAS.map((p) => String(r[p.id])).join("");
+export function calcularTrafego(r: RespostasTrafego): ResultadoTrafego {
+  const { pontos, percentual, fracas, prioridades, pontosFortes } = calcularFrente(
+    PERGUNTAS_TRAFEGO,
+    ORDEM_PRIORIDADE_TRAFEGO,
+    r,
+  );
+  return {
+    pontos,
+    percentual,
+    categoria: categoriaTrafegoPorPercentual(percentual),
+    prioridades,
+    pontosFortes,
+    checklist: fracas.map((p) => p.checklist),
+  };
 }
 
-export function decodificarRespostas(codigo: string | null): Record<PerguntaId, Valor> | null {
+// ---------------------------------------------------------------------------
+// Compartilhamento: o link carrega só as respostas pontuadas (ex.: ?r=21012101021),
+// nunca nome, telefone, e-mail, Instagram ou o interesse declarado.
+// Links antigos, com só as 7 respostas do perfil, continuam abrindo.
+// ---------------------------------------------------------------------------
+
+export function codificarRespostas(r: RespostasPerfil, t?: RespostasTrafego | null): string {
+  const perfil = PERGUNTAS.map((p) => String(r[p.id])).join("");
+  return t ? perfil + PERGUNTAS_TRAFEGO.map((p) => String(t[p.id])).join("") : perfil;
+}
+
+export function decodificarRespostas(codigo: string | null): RespostasPerfil | null {
   if (!codigo || !/^[0-2]{7}$/.test(codigo)) return null;
-  const r = {} as Record<PerguntaId, Valor>;
+  const r = {} as RespostasPerfil;
   PERGUNTAS.forEach((p, i) => {
     r[p.id] = Number(codigo[i]) as Valor;
   });
   return r;
 }
 
-export function perguntaPorId(id: string): Pergunta | undefined {
-  return PERGUNTAS.find((p) => p.id === id);
+export function decodificarCompartilhado(
+  codigo: string | null,
+): { perfil: RespostasPerfil; trafego: RespostasTrafego | null } | null {
+  if (!codigo || !/^([0-2]{7}|[0-2]{11})$/.test(codigo)) return null;
+  const perfil = decodificarRespostas(codigo.slice(0, 7))!;
+  if (codigo.length === 7) return { perfil, trafego: null };
+  const trafego = {} as RespostasTrafego;
+  PERGUNTAS_TRAFEGO.forEach((p, i) => {
+    trafego[p.id] = Number(codigo[7 + i]) as Valor;
+  });
+  return { perfil, trafego };
+}
+
+export function perguntaPorId(id: string): Pergunta<PerguntaId | TrafegoId> | undefined {
+  return [...PERGUNTAS, ...PERGUNTAS_TRAFEGO].find((p) => p.id === id) as
+    | Pergunta<PerguntaId | TrafegoId>
+    | undefined;
 }

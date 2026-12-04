@@ -2,18 +2,18 @@ import { Layout } from "../components/Layout";
 import { Aviso, Botao } from "../components/ui";
 import { Resultado } from "./Resultado";
 import { Conversao } from "./Conversao";
-import { decodificarRespostas } from "../lib/diagnostico";
+import { decodificarCompartilhado } from "../lib/diagnostico";
 import { navegar } from "../lib/rotas";
 
 export function ResultadoCompartilhado() {
-  const respostas = decodificarRespostas(new URLSearchParams(window.location.search).get("r"));
+  const respostas = decodificarCompartilhado(new URLSearchParams(window.location.search).get("r"));
   const fazerOMeu = () => navegar("/");
 
   return (
     <Layout>
       {respostas ? (
         <>
-          <Resultado respostas={respostas} compartilhado aoRefazer={fazerOMeu} />
+          <Resultado respostas={respostas.perfil} trafego={respostas.trafego} compartilhado aoRefazer={fazerOMeu} />
           <Conversao sessao={null} modo="compartilhado" contatoJaPedido={false} aoPedirContato={() => {}} />
         </>
       ) : (

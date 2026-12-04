@@ -65,13 +65,22 @@ await caso("campo-isca preenchido é recusado", async () => {
 });
 
 const resp = { oferta: 2, bio: 0, destaques: 1, conteudo: 1, confianca: 0, conversao: 0, ia: 2 };
-await caso("diagnóstico calculado no servidor", async () => {
+const respT = { anuncios: 1, publico: 1, medicao: 0, orcamento: 2 };
+await caso("diagnóstico sem as perguntas de tráfego é recusado", async () => {
   const r = await chamar(publico, "POST", "/api/diagnostico", { ...sessao, respostas: resp });
+  assert.equal(r.status, 400);
+});
+await caso("diagnóstico (duas frentes) calculado no servidor", async () => {
+  const r = await chamar(publico, "POST", "/api/diagnostico", { ...sessao, respostas: resp, respostasTrafego: respT, interesse: "sim" });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.dados, { pontos: 6, percentual: 43, categoria: "desenvolvimento", prioridades: ["conversao", "bio", "confianca"] });
+  assert.deepEqual(r.dados, {
+    pontos: 6, percentual: 43, categoria: "desenvolvimento", prioridades: ["conversao", "bio", "confianca"],
+    trafego: { pontos: 4, percentual: 50, categoria: "desenvolvimento", prioridades: ["medicao", "publico", "anuncios"] },
+    frente: "ambas",
+  });
 });
 await caso("token errado não grava", async () => {
-  const r = await chamar(publico, "POST", "/api/diagnostico", { leadId: sessao.leadId, token: "x", respostas: resp });
+  const r = await chamar(publico, "POST", "/api/diagnostico", { leadId: sessao.leadId, token: "x", respostas: resp, respostasTrafego: respT, interesse: "sim" });
   assert.equal(r.status, 403);
 });
 await caso("pedido de contato registrado", async () => {
@@ -100,7 +109,9 @@ await caso("administradora vê leads, sem token_hash", async () => {
   assert.equal(l.status, "reuniao_solicitada");
   assert.equal(l.percentual, 43);
   assert.equal(l.qualificado, true);
-  assert.equal(l.abordagem, "organizacao");
+  assert.equal(l.abordagem, "ambas");
+  assert.equal(l.percentual_trafego, 50);
+  assert.equal(l.interesse_trafego, "sim");
   assert.equal(l.utm_content, "patricia_vianna");
   assert.equal(l.canal_whatsapp, true);
 });
