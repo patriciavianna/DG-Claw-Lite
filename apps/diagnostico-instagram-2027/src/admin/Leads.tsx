@@ -19,7 +19,10 @@ import {
   type Status,
 } from "./tipos";
 import { LeadDetalhe } from "./LeadDetalhe";
-import { podeAtender, type Papel } from "./permissoes";
+import { podeAtender } from "./permissoes";
+import type { Admin } from "./AdminApp";
+import type { Pessoa } from "./Acompanhamento";
+import { dataCurta, hojeISO, linkWhatsappComTexto, mensagemPronta } from "./whatsapp";
 
 interface Filtros {
   busca: string;
@@ -35,6 +38,8 @@ interface Filtros {
   soQualificados: boolean;
   soAutorizados: boolean;
   agruparRecadastros: boolean;
+  retorno: "" | "hoje" | "sem";
+  responsavel: string; // "", "eu", "ninguem" ou e-mail
 }
 
 const FILTROS_INICIAIS: Filtros = {
@@ -51,6 +56,8 @@ const FILTROS_INICIAIS: Filtros = {
   soQualificados: false,
   soAutorizados: false,
   agruparRecadastros: true,
+  retorno: "",
+  responsavel: "",
 };
 
 const normalizar = (s: string) =>
@@ -89,7 +96,62 @@ function SeletorStatus({ lead, aoMudar, somenteLeitura }: { lead: Lead; aoMudar:
   );
 }
 
-export function Leads({ papel }: { papel: Papel }) {
+/** Quadro de origem: de onde vieram cadastros, diagnósticos, qualificados e matrículas. */
+function QuadroOrigem({ leads }: { leads: Lead[] }) {
+  const linhas = useMemo(() => {
+    const mapa = new Map<string, { origem: string; detalhe: string; cad: number; diag: number; qual: number; mat: number }>();
+    for (const l of leads) {
+      const detalhe = l.utm_content || l.utm_campaign || "—";
+      const chave = `${l.origem}|${detalhe}`;
+      const g = mapa.get(chave) ?? { origem: l.origem, detalhe, cad: 0, diag: 0, qual: 0, mat: 0 };
+      g.cad++;
+      if (l.diagnostico_concluido) g.diag++;
+      if (l.qualificado) g.qual++;
+      if (l.status === "matriculado") g.mat++;
+      mapa.set(chave, g);
+    }
+    return [...mapa.values()].sort((a, b) => b.cad - a.cad);
+  }, [leads]);
+
+  return (
+    <details className="rounded-2xl bg-branco p-4">
+      <summary className="cursor-pointer font-bold">Resultados por origem (Reels, campanhas, site)</summary>
+      <p className="mt-1 text-xs text-cinza-texto">
+        Conta os registros dos filtros atuais. “Conteúdo” vem do utm_content do link (ex.: patricia_vianna).
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[32rem] text-left text-sm">
+          <thead className="text-xs uppercase tracking-wider text-cinza-texto">
+            <tr>
+              <th className="py-2 pr-3">Origem</th>
+              <th className="py-2 pr-3">Conteúdo / campanha</th>
+              <th className="py-2 pr-3 text-right">Cadastros</th>
+              <th className="py-2 pr-3 text-right">Diagnósticos</th>
+              <th className="py-2 pr-3 text-right">Qualificados</th>
+              <th className="py-2 text-right">Matrículas</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-cinza-borda">
+            {linhas.map((g) => (
+              <tr key={`${g.origem}|${g.detalhe}`}>
+                <td className="py-2 pr-3 font-medium">{g.origem}</td>
+                <td className="py-2 pr-3">{g.detalhe}</td>
+                <td className="py-2 pr-3 text-right">{g.cad}</td>
+                <td className="py-2 pr-3 text-right">{g.diag}</td>
+                <td className="py-2 pr-3 text-right">{g.qual}</td>
+                <td className="py-2 text-right">{g.mat}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+export function Leads({ admin }: { admin: Admin }) {
+  const papel = admin.papel;
+  const [pessoas, setPessoas] = useState<Pessoa[]>([]);
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [erro, setErro] = useState("");
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIAIS);
@@ -110,7 +172,11 @@ export function Leads({ papel }: { papel: Papel }) {
 
   useEffect(() => {
     recarregar();
+    chamarApi<Pessoa[]>("/api/admin/pessoas").then(setPessoas).catch(() => setPessoas([]));
   }, [recarregar]);
+
+  const nomeDe = (email: string | null) =>
+    email ? (pessoas.find((p) => p.email === email)?.nome || email.split("@")[0]) : "";
 
   const f = <K extends keyof Filtros>(k: K, v: Filtros[K]) => setFiltros((x) => ({ ...x, [k]: v }));
 
@@ -135,6 +201,7 @@ export function Leads({ papel }: { papel: Papel }) {
     const buscaDigitos = filtros.busca.replace(/\D/g, "");
     const min = filtros.pontuacaoMin === "" ? null : Number(filtros.pontuacaoMin);
     const max = filtros.pontuacaoMax === "" ? null : Number(filtros.pontuacaoMax);
+    const hoje = hojeISO();
     const de = filtros.de ? new Date(`${filtros.de}T00:00:00`) : null;
     const ate = filtros.ate ? new Date(`${filtros.ate}T23:59:59.999`) : null;
 
@@ -157,12 +224,17 @@ export function Leads({ papel }: { papel: Papel }) {
         if (ate && criado > ate) return false;
         if (filtros.frente && l.abordagem !== filtros.frente) return false;
         if (filtros.interesse && l.interesse_trafego !== filtros.interesse) return false;
+        if (filtros.retorno === "hoje" && !(l.retorno_em && l.retorno_em.slice(0, 10) <= hoje)) return false;
+        if (filtros.retorno === "sem" && l.retorno_em) return false;
+        if (filtros.responsavel === "eu" && l.responsavel !== admin.email) return false;
+        if (filtros.responsavel === "ninguem" && l.responsavel) return false;
+        if (filtros.responsavel.includes("@") && l.responsavel !== filtros.responsavel) return false;
         if (filtros.soQualificados && !l.qualificado) return false;
         if (filtros.soAutorizados && !l.autoriza_mensagens) return false;
         return true;
       })
       .map((l) => ({ ...l, recadastros: recadastros.get(l.whatsapp) ?? 1 }));
-  }, [leads, filtros]);
+  }, [leads, filtros, admin.email]);
 
   const indicadores = useMemo(() => {
     const unicos = (pred: (l: Lead) => boolean) => new Set(filtrados.filter(pred).map((l) => l.whatsapp)).size;
@@ -173,6 +245,7 @@ export function Leads({ papel }: { papel: Papel }) {
       matriculas: unicos((l) => l.status === "matriculado"),
       pedidos: unicos((l) => !!l.contato_solicitado_em),
       queremTrafego: unicos((l) => l.interesse_trafego === "sim"),
+      retornos: filtrados.filter((l) => l.retorno_em && l.retorno_em.slice(0, 10) <= hojeISO() && l.status !== "matriculado").length,
     };
   }, [filtrados]);
 
@@ -195,7 +268,7 @@ export function Leads({ papel }: { papel: Papel }) {
       "frente_prioritaria",
       ...PERGUNTAS.map((p) => `p${p.numero}_${p.id}`),
       ...PERGUNTAS_TRAFEGO.map((p) => `p${p.numero}_${p.id}`),
-      "qualificado", "pediu_conversa_em", "autoriza_mensagens", "canal_whatsapp", "canal_email",
+      "qualificado", "pediu_conversa_em", "retorno_em", "responsavel", "autoriza_mensagens", "canal_whatsapp", "canal_email",
       "autorizacao_em", "autorizacao_revogada_em", "versao_aviso", "ciencia_aviso_em",
       "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "referrer", "observacoes",
     ];
@@ -211,7 +284,7 @@ export function Leads({ papel }: { papel: Papel }) {
       l.abordagem ? ABORDAGEM_ROTULO[l.abordagem] : "",
       ...PERGUNTAS.map((p) => l.respostas?.[p.id] ?? ""),
       ...PERGUNTAS_TRAFEGO.map((p) => l.respostas_trafego?.[p.id] ?? ""),
-      l.qualificado ? "sim" : "não", l.contato_solicitado_em,
+      l.qualificado ? "sim" : "não", l.contato_solicitado_em, l.retorno_em?.slice(0, 10) ?? "", l.responsavel,
       l.autoriza_mensagens ? "sim" : "não", l.canal_whatsapp ? "sim" : "não", l.canal_email ? "sim" : "não",
       l.autoriza_mensagens_em, l.mensagens_revogadas_em, l.versao_aviso, l.aviso_privacidade_em,
       l.utm_source, l.utm_medium, l.utm_campaign, l.utm_content, l.utm_term, l.referrer, l.observacoes,
@@ -245,17 +318,18 @@ export function Leads({ papel }: { papel: Papel }) {
 
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         <Indicador rotulo="Cadastros" valor={indicadores.cadastros} />
         <Indicador rotulo="Diagnósticos concluídos" valor={indicadores.concluidos} />
         <Indicador rotulo="Leads qualificados" valor={indicadores.qualificados} destaque />
         <Indicador rotulo="Pedidos de conversa" valor={indicadores.pedidos} />
         <Indicador rotulo="Querem aprender tráfego" valor={indicadores.queremTrafego} />
+        <Indicador rotulo="Retornos para hoje" valor={indicadores.retornos} />
         <Indicador rotulo="Matrículas" valor={indicadores.matriculas} />
       </div>
 
       <section className="rounded-2xl bg-branco p-4" aria-label="Filtros">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="relative sm:col-span-2">
             <span className="sr-only">Pesquisar por nome, Instagram, e-mail ou telefone</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-cinza-texto" aria-hidden />
@@ -305,6 +379,19 @@ export function Leads({ papel }: { papel: Papel }) {
             <option value="depois">Mais para frente</option>
             <option value="nao">Agora não</option>
           </select>
+          <select aria-label="Data de retorno" value={filtros.retorno} onChange={(e) => f("retorno", e.target.value as Filtros["retorno"])} className={campo}>
+            <option value="">Retorno: todos</option>
+            <option value="hoje">Retornos de hoje e atrasados</option>
+            <option value="sem">Sem data de retorno</option>
+          </select>
+          <select aria-label="Responsável" value={filtros.responsavel} onChange={(e) => f("responsavel", e.target.value)} className={campo}>
+            <option value="">Responsável: todos</option>
+            <option value="eu">Meus leads</option>
+            <option value="ninguem">Sem responsável</option>
+            {pessoas.filter((p) => p.email !== admin.email).map((p) => (
+              <option key={p.email} value={p.email}>{p.nome || p.email}</option>
+            ))}
+          </select>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <label className="flex items-center gap-2">
               <input type="checkbox" className="size-4 accent-preto" checked={filtros.soQualificados} onChange={(e) => f("soQualificados", e.target.checked)} />
@@ -327,6 +414,8 @@ export function Leads({ papel }: { papel: Papel }) {
           </button>
         </div>
       </section>
+
+      {filtrados.length > 0 && <QuadroOrigem leads={filtrados} />}
 
       {filtrados.length === 0 ? (
         <div className="rounded-2xl bg-branco p-10 text-center text-cinza-texto">
@@ -362,7 +451,7 @@ export function Leads({ papel }: { papel: Papel }) {
                       </p>
                     </td>
                     <td className="px-4 py-3">
-                      <a href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noopener noreferrer" className="block font-medium hover:underline">
+                      <a href={podeAtender(papel) ? linkWhatsappComTexto(l.whatsapp, mensagemPronta(l, admin.nome)) : linkWhatsapp(l.whatsapp)} target="_blank" rel="noopener noreferrer" className="block font-medium hover:underline">
                         {formatarWhatsapp(l.whatsapp)}
                       </a>
                       <a href={linkInstagram(l.instagram)} target="_blank" rel="noopener noreferrer" className="block text-xs text-cinza-texto hover:underline">
@@ -399,6 +488,12 @@ export function Leads({ papel }: { papel: Papel }) {
                     <td className="px-4 py-3">
                       <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} somenteLeitura={!podeAtender(papel)} />
                       {l.contato_solicitado_em && <p className="mt-1 text-xs text-orange-700">pediu conversa</p>}
+                      {l.retorno_em && (
+                        <p className={`mt-1 text-xs ${l.retorno_em.slice(0, 10) <= hojeISO() ? "font-bold text-red-700" : "text-cinza-texto"}`}>
+                          retorno {dataCurta(l.retorno_em)}
+                        </p>
+                      )}
+                      {l.responsavel && <p className="text-xs text-cinza-texto">com {nomeDe(l.responsavel)}</p>}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Botao variante="fantasma" onClick={() => setAberto(l)} icone={<Eye className="size-4" aria-hidden />}>
@@ -435,7 +530,7 @@ export function Leads({ papel }: { papel: Papel }) {
                   <span className="text-xs text-cinza-texto">{l.origem}</span>
                 </div>
                 <div className="mt-3 flex gap-2">
-                  <a href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noopener noreferrer"
+                  <a href={podeAtender(papel) ? linkWhatsappComTexto(l.whatsapp, mensagemPronta(l, admin.nome)) : linkWhatsapp(l.whatsapp)} target="_blank" rel="noopener noreferrer"
                     className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-cinza text-sm font-semibold">
                     WhatsApp
                   </a>
@@ -449,7 +544,8 @@ export function Leads({ papel }: { papel: Papel }) {
 
       {aberto && (
         <LeadDetalhe
-          papel={papel}
+          admin={admin}
+          pessoas={pessoas}
           lead={aberto}
           aoFechar={() => setAberto(null)}
           aoAlterar={(novo) => {

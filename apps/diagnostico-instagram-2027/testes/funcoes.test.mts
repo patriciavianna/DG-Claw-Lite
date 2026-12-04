@@ -122,6 +122,16 @@ await caso("atendimento: muda status e observações, mas não exclui nem config
   assert.equal((await chamar(adminFn, "POST", "/api/admin/retencao", {})).status, 403);
   assert.equal((await chamar(adminFn, "PUT", "/api/admin/config", { chave: "link_contato", valor: "" })).status, 403);
   assert.equal((await chamar(adminFn, "POST", "/api/admin/usuarios", { email: "x@exemplo.com", papel: "owner" })).status, 403);
+  // acompanhamento: data de retorno e responsável
+  const a = await chamar(adminFn, "PATCH", `/api/admin/leads/${id}`, { retornoEm: "2027-01-15", responsavel: "Atende@Exemplo.com" });
+  assert.equal(a.status, 200);
+  assert.equal(String(a.dados.retorno_em).slice(0, 10), "2027-01-15");
+  assert.equal(a.dados.responsavel, "atende@exemplo.com");
+  assert.equal((await chamar(adminFn, "PATCH", `/api/admin/leads/${id}`, { retornoEm: "amanhã" })).status, 400);
+  assert.equal((await chamar(adminFn, "PATCH", `/api/admin/leads/${id}`, { responsavel: "<script>" })).status, 400);
+  const limpo = await chamar(adminFn, "PATCH", `/api/admin/leads/${id}`, { retornoEm: null, responsavel: null });
+  assert.equal(limpo.dados.retorno_em, null);
+  assert.equal(limpo.dados.responsavel, null);
   // devolve o lead como estava, para os próximos testes
   await chamar(adminFn, "PATCH", `/api/admin/leads/${id}`, { status: "reuniao_solicitada", observacoes: "" });
 });

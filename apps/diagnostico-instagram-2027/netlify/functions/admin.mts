@@ -76,7 +76,21 @@ export default async (req: Request) => {
         const mudarObs = corpo.observacoes !== undefined;
         const obs = mudarObs ? texto(corpo.observacoes, 5000) : null;
         const revogar = corpo.revogarMensagens === true;
+        // Acompanhamento: data de retorno (AAAA-MM-DD ou null) e responsável (e-mail ou null)
+        const mudarRetorno = corpo.retornoEm !== undefined;
+        const retorno = mudarRetorno ? texto(corpo.retornoEm, 10) : null;
+        if (retorno !== null && !/^\d{4}-\d{2}-\d{2}$/.test(retorno)) return erro("Data de retorno inválida.", 400);
+        const mudarResp = corpo.responsavel !== undefined;
+        const responsavel = mudarResp ? (texto(corpo.responsavel, 254) ?? "").trim().toLowerCase() || null : null;
+        if (responsavel !== null && !EMAIL.test(responsavel)) return erro("Responsável inválido.", 400);
         await db.sql`select admin_atualizar_lead(${id}::uuid, ${eu.email}, ${status}, ${obs}, ${mudarObs}, ${revogar})`;
+        if (mudarRetorno || mudarResp) {
+          await db.sql`
+            update leads set
+              retorno_em  = case when ${mudarRetorno} then ${retorno}::date else retorno_em end,
+              responsavel = case when ${mudarResp} then ${responsavel} else responsavel end
+            where id = ${id}::uuid`;
+        }
         const [lead] = await db.sql`select * from vw_leads where id = ${id}::uuid`;
         return json(lead);
       }
@@ -86,6 +100,15 @@ export default async (req: Request) => {
         console.log(`Lead ${id} excluído por ${eu.email}`);
         return json({ ok: true });
       }
+    }
+
+    // ---- Pessoas que podem atender (para escolher o responsável) ----------
+    if (recurso === "pessoas" && m === "GET") {
+      const pessoas = (await todosUsuarios())
+        .map(descreverUsuario)
+        .filter((u) => u.papel && u.papel !== "consulta")
+        .map((u) => ({ email: u.email, nome: u.nome }));
+      return json(pessoas);
     }
 
     // ---- Configurações ----------------------------------------------------

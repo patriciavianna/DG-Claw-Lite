@@ -65,6 +65,8 @@ export interface Lead {
   status: Status;
   observacoes: string | null;
   contato_solicitado_em: string | null;
+  retorno_em: string | null;
+  responsavel: string | null;
   criado_em: string;
   atualizado_em: string;
   respostas: Record<PerguntaId, Valor> | null;

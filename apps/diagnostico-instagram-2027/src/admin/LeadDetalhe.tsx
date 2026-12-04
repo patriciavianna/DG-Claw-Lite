@@ -28,7 +28,9 @@ import {
   type Lead,
   type Status,
 } from "./tipos";
-import { podeAdministrar, podeAtender, type Papel } from "./permissoes";
+import { podeAdministrar, podeAtender } from "./permissoes";
+import { Acompanhamento, type Pessoa } from "./Acompanhamento";
+import type { Admin } from "./AdminApp";
 
 interface Evento {
   id: number;
@@ -86,19 +88,22 @@ function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode
 }
 
 export function LeadDetalhe({
-  papel,
+  admin,
+  pessoas,
   lead,
   aoFechar,
   aoAlterar,
   aoExcluir,
 }: {
-  papel: Papel;
+  admin: Admin;
+  pessoas: Pessoa[];
   lead: Lead;
   aoFechar: () => void;
   aoAlterar: (l: Partial<Lead> & { id: string }) => void;
   aoExcluir: (id: string) => void;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
+  const papel = admin.papel;
   const [historico, setHistorico] = useState<Evento[]>([]);
   const [obs, setObs] = useState(lead.observacoes ?? "");
   const [salvando, setSalvando] = useState(false);
@@ -177,6 +182,8 @@ export function LeadDetalhe({
 
       <div className="space-y-4 p-4 sm:p-5">
         {mensagem && <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso>}
+
+        <Acompanhamento key={lead.id} lead={lead} admin={admin} pessoas={pessoas} aoAlterar={aoAlterar} />
 
         <section className="rounded-2xl bg-branco p-4">
           <h3 className="mb-2 font-bold">Contato</h3>

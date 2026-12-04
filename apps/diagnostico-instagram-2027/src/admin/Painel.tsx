@@ -59,7 +59,7 @@ export function Painel({ admin, aoSair }: { admin: Admin; aoSair: () => void }) 
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6">
-        {aba === "leads" && <Leads papel={admin.papel} />}
+        {aba === "leads" && <Leads admin={admin} />}
         {aba === "config" && <Configuracoes />}
         {aba === "admins" && <Administradores admin={admin} />}
       </main>

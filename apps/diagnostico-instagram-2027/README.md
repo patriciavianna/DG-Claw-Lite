@@ -164,6 +164,12 @@ não aparece. No site publicado esse aviso não aparece.
   *Tráfego* (Patrícia Penha) ou *Otimização*. Diagnósticos feitos antes das perguntas de
   tráfego seguem a regra antiga (até 75% perfil, acima tráfego).
 - **Interesse em tráfego:** filtro e indicador “Querem aprender tráfego”.
+- **Acompanhamento** (na ficha do lead): mensagem pronta para o WhatsApp conforme a frente
+  prioritária (editável; abrir a conversa muda “Novo” para “Contatado”), **data de retorno**
+  e **responsável**. Na lista: filtros “Retornos de hoje e atrasados” e “Meus leads”, e o
+  indicador “Retornos para hoje”.
+- **Resultados por origem:** quadro com cadastros, diagnósticos, qualificados e matrículas
+  por origem e utm_content (ex.: qual Reels trouxe mais).
 - **Status:** novo → contatado → interessado → reunião solicitada → matriculado. O pedido
   de conversa muda o status sozinho. Cada mudança fica no histórico, com data e autora.
 - **Recadastros:** o mesmo WhatsApp cadastrado de novo fica ligado ao primeiro;
