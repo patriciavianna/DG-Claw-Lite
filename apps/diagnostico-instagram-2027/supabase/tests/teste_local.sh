@@ -35,4 +35,6 @@ SQL
 
 $PSQL -f "$MIGRACAO"
 $PSQL -f "$AQUI/teste_acesso.sql"
+node --experimental-strip-types --no-warnings "$AQUI/gerar_paridade.ts" | $PSQL
+echo "Paridade banco x app: 2.187 combinações conferidas."
 echo "OK — todos os testes de acesso passaram."

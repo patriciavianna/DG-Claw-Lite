@@ -1,0 +1,434 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Download, Eye, MessageSquare, RefreshCw, Search } from "lucide-react";
+import { supabase, mensagemDeErro } from "../lib/supabase";
+import { Aviso, Botao, Carregando } from "../components/ui";
+import { baixarArquivo, gerarCsv } from "../lib/csv";
+import { PERGUNTAS, perguntaPorId } from "../lib/diagnostico";
+import {
+  ABORDAGEM_ROTULO,
+  CATEGORIA_ROTULO,
+  STATUS,
+  dataHora,
+  formatarWhatsapp,
+  linkInstagram,
+  linkWhatsapp,
+  rotuloStatus,
+  type Lead,
+  type Status,
+} from "./tipos";
+import { LeadDetalhe } from "./LeadDetalhe";
+
+interface Filtros {
+  busca: string;
+  status: "" | Status;
+  origem: string;
+  pontuacaoMin: string;
+  pontuacaoMax: string;
+  de: string;
+  ate: string;
+  diagnostico: "" | "concluido" | "pendente";
+  soQualificados: boolean;
+  soAutorizados: boolean;
+  agruparRecadastros: boolean;
+}
+
+const FILTROS_INICIAIS: Filtros = {
+  busca: "",
+  status: "",
+  origem: "",
+  pontuacaoMin: "",
+  pontuacaoMax: "",
+  de: "",
+  ate: "",
+  diagnostico: "",
+  soQualificados: false,
+  soAutorizados: false,
+  agruparRecadastros: true,
+};
+
+const normalizar = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+async function carregarTodos(): Promise<Lead[]> {
+  const todos: Lead[] = [];
+  const pagina = 1000; // limite padrão de linhas por requisição no Supabase
+  for (let inicio = 0; ; inicio += pagina) {
+    const { data, error } = await supabase!
+      .from("vw_leads")
+      .select("*")
+      .order("criado_em", { ascending: false })
+      .range(inicio, inicio + pagina - 1);
+    if (error) throw error;
+    todos.push(...(data as Lead[]));
+    if (!data || data.length < pagina) break;
+  }
+  return todos;
+}
+
+function Indicador({ rotulo, valor, destaque }: { rotulo: string; valor: number | string; destaque?: boolean }) {
+  return (
+    <div className={`rounded-2xl p-4 sm:p-5 ${destaque ? "bg-preto text-branco" : "bg-branco"}`}>
+      <p className={`text-xs font-semibold uppercase tracking-wider ${destaque ? "text-amarelo" : "text-cinza-texto"}`}>
+        {rotulo}
+      </p>
+      <p className="mt-1 font-titulo text-3xl font-extrabold">{valor}</p>
+    </div>
+  );
+}
+
+function SeletorStatus({ lead, aoMudar }: { lead: Lead; aoMudar: (s: Status) => void }) {
+  const cor = STATUS.find((s) => s.id === lead.status)?.cor ?? "";
+  return (
+    <select
+      value={lead.status}
+      onChange={(e) => aoMudar(e.target.value as Status)}
+      aria-label={`Status de ${lead.nome}`}
+      className={`min-h-9 rounded-lg border-0 px-2 text-xs font-semibold ${cor}`}
+    >
+      {STATUS.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.rotulo}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function Leads() {
+  const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [erro, setErro] = useState("");
+  const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIAIS);
+  const [aberto, setAberto] = useState<Lead | null>(null);
+  const [atualizando, setAtualizando] = useState(false);
+
+  const recarregar = useCallback(async () => {
+    setAtualizando(true);
+    setErro("");
+    try {
+      setLeads(await carregarTodos());
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setAtualizando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    recarregar();
+  }, [recarregar]);
+
+  const f = <K extends keyof Filtros>(k: K, v: Filtros[K]) => setFiltros((x) => ({ ...x, [k]: v }));
+
+  const origens = useMemo(
+    () => [...new Set((leads ?? []).map((l) => l.origem))].sort(),
+    [leads],
+  );
+
+  const filtrados = useMemo(() => {
+    if (!leads) return [];
+    let lista = leads;
+
+    // Recadastros com o mesmo WhatsApp: mostra só o mais recente
+    const recadastros = new Map<string, number>();
+    for (const l of lista) recadastros.set(l.whatsapp, (recadastros.get(l.whatsapp) ?? 0) + 1);
+    if (filtros.agruparRecadastros) {
+      const vistos = new Set<string>();
+      lista = lista.filter((l) => (vistos.has(l.whatsapp) ? false : (vistos.add(l.whatsapp), true)));
+    }
+
+    const busca = normalizar(filtros.busca.trim().replace(/^@/, ""));
+    const buscaDigitos = filtros.busca.replace(/\D/g, "");
+    const min = filtros.pontuacaoMin === "" ? null : Number(filtros.pontuacaoMin);
+    const max = filtros.pontuacaoMax === "" ? null : Number(filtros.pontuacaoMax);
+    const de = filtros.de ? new Date(`${filtros.de}T00:00:00`) : null;
+    const ate = filtros.ate ? new Date(`${filtros.ate}T23:59:59.999`) : null;
+
+    return lista
+      .filter((l) => {
+        if (busca) {
+          const alvo = normalizar(`${l.nome} ${l.instagram} ${l.negocio ?? ""} ${l.email ?? ""}`);
+          const porTelefone = buscaDigitos.length >= 4 && l.whatsapp.includes(buscaDigitos);
+          if (!alvo.includes(busca) && !porTelefone) return false;
+        }
+        if (filtros.status && l.status !== filtros.status) return false;
+        if (filtros.origem && l.origem !== filtros.origem) return false;
+        if (filtros.diagnostico === "concluido" && !l.diagnostico_concluido) return false;
+        if (filtros.diagnostico === "pendente" && l.diagnostico_concluido) return false;
+        if ((min !== null || max !== null) && l.percentual === null) return false;
+        if (min !== null && (l.percentual ?? 0) < min) return false;
+        if (max !== null && (l.percentual ?? 0) > max) return false;
+        const criado = new Date(l.criado_em);
+        if (de && criado < de) return false;
+        if (ate && criado > ate) return false;
+        if (filtros.soQualificados && !l.qualificado) return false;
+        if (filtros.soAutorizados && !l.autoriza_mensagens) return false;
+        return true;
+      })
+      .map((l) => ({ ...l, recadastros: recadastros.get(l.whatsapp) ?? 1 }));
+  }, [leads, filtros]);
+
+  const indicadores = useMemo(() => {
+    const unicos = (pred: (l: Lead) => boolean) => new Set(filtrados.filter(pred).map((l) => l.whatsapp)).size;
+    return {
+      cadastros: unicos(() => true),
+      concluidos: unicos((l) => l.diagnostico_concluido),
+      qualificados: unicos((l) => l.qualificado),
+      matriculas: unicos((l) => l.status === "matriculado"),
+      pedidos: unicos((l) => !!l.contato_solicitado_em),
+    };
+  }, [filtrados]);
+
+  const mudarStatus = async (lead: Lead, status: Status) => {
+    const anterior = lead.status;
+    setLeads((ls) => ls?.map((l) => (l.id === lead.id ? { ...l, status } : l)) ?? null);
+    const { error } = await supabase!.from("leads").update({ status }).eq("id", lead.id);
+    if (error) {
+      setLeads((ls) => ls?.map((l) => (l.id === lead.id ? { ...l, status: anterior } : l)) ?? null);
+      setErro(`Não foi possível alterar o status de ${lead.nome}. ${mensagemDeErro(error)}`);
+    }
+  };
+
+  const exportar = () => {
+    const cab = [
+      "id", "cadastro", "nome", "whatsapp", "email", "instagram", "negocio", "segmento",
+      "status", "diagnostico_concluido_em", "pontos", "percentual", "categoria", "prioridades", "abordagem_sugerida",
+      ...PERGUNTAS.map((p) => `p${p.numero}_${p.id}`),
+      "qualificado", "pediu_conversa_em", "autoriza_mensagens", "canal_whatsapp", "canal_email",
+      "autorizacao_em", "autorizacao_revogada_em", "versao_aviso", "ciencia_aviso_em",
+      "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "referrer", "observacoes",
+    ];
+    const linhas = filtrados.map((l) => [
+      l.id, l.criado_em, l.nome, l.whatsapp, l.email, l.instagram, l.negocio, l.segmento,
+      rotuloStatus(l.status), l.concluido_em, l.pontos, l.percentual,
+      l.categoria ? CATEGORIA_ROTULO[l.categoria] : "",
+      (l.prioridades ?? []).map((id) => perguntaPorId(id)?.titulo ?? id).join(" | "),
+      l.abordagem ? ABORDAGEM_ROTULO[l.abordagem] : "",
+      ...PERGUNTAS.map((p) => l.respostas?.[p.id] ?? ""),
+      l.qualificado ? "sim" : "não", l.contato_solicitado_em,
+      l.autoriza_mensagens ? "sim" : "não", l.canal_whatsapp ? "sim" : "não", l.canal_email ? "sim" : "não",
+      l.autoriza_mensagens_em, l.mensagens_revogadas_em, l.versao_aviso, l.aviso_privacidade_em,
+      l.utm_source, l.utm_medium, l.utm_campaign, l.utm_content, l.utm_term, l.referrer, l.observacoes,
+    ]);
+    const data = new Date().toISOString().slice(0, 10);
+    baixarArquivo(`leads-diagnostico-instagram-${data}.csv`, gerarCsv(cab, linhas));
+  };
+
+  if (!leads && !erro) return <Carregando texto="Carregando leads…" />;
+
+  const campo = "min-h-10 rounded-xl border border-cinza-borda bg-branco px-3 text-sm";
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold">Painel de Leads — Divulgação em Mãos</h1>
+          <p className="text-sm text-cinza-texto">
+            Indicadores calculados sobre os filtros atuais, contando cada WhatsApp uma vez.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Botao variante="fantasma" onClick={recarregar} carregando={atualizando} icone={<RefreshCw className="size-4" aria-hidden />}>
+            Atualizar
+          </Botao>
+          <Botao variante="escuro" onClick={exportar} disabled={!filtrados.length} icone={<Download className="size-4" aria-hidden />}>
+            Exportar CSV
+          </Botao>
+        </div>
+      </div>
+
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <Indicador rotulo="Cadastros" valor={indicadores.cadastros} />
+        <Indicador rotulo="Diagnósticos concluídos" valor={indicadores.concluidos} />
+        <Indicador rotulo="Leads qualificados" valor={indicadores.qualificados} destaque />
+        <Indicador rotulo="Pedidos de conversa" valor={indicadores.pedidos} />
+        <Indicador rotulo="Matrículas" valor={indicadores.matriculas} />
+      </div>
+
+      <section className="rounded-2xl bg-branco p-4" aria-label="Filtros">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="relative sm:col-span-2">
+            <span className="sr-only">Pesquisar por nome, Instagram, e-mail ou telefone</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-cinza-texto" aria-hidden />
+            <input
+              type="search"
+              placeholder="Pesquisar nome, @instagram, e-mail ou telefone"
+              value={filtros.busca}
+              onChange={(e) => f("busca", e.target.value)}
+              className={`${campo} w-full pl-9`}
+            />
+          </label>
+          <select aria-label="Status" value={filtros.status} onChange={(e) => f("status", e.target.value as Filtros["status"])} className={campo}>
+            <option value="">Todos os status</option>
+            {STATUS.map((s) => <option key={s.id} value={s.id}>{s.rotulo}</option>)}
+          </select>
+          <select aria-label="Origem" value={filtros.origem} onChange={(e) => f("origem", e.target.value)} className={campo}>
+            <option value="">Todas as origens</option>
+            {origens.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-cinza-texto" htmlFor="f-min">Pontuação</label>
+            <input id="f-min" type="number" min={0} max={100} placeholder="mín %" value={filtros.pontuacaoMin}
+              onChange={(e) => f("pontuacaoMin", e.target.value)} className={`${campo} w-20`} />
+            <span aria-hidden>–</span>
+            <input aria-label="Pontuação máxima" type="number" min={0} max={100} placeholder="máx %" value={filtros.pontuacaoMax}
+              onChange={(e) => f("pontuacaoMax", e.target.value)} className={`${campo} w-20`} />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-cinza-texto" htmlFor="f-de">Data</label>
+            <input id="f-de" type="date" value={filtros.de} onChange={(e) => f("de", e.target.value)} className={`${campo} min-w-0 flex-1`} />
+            <input aria-label="Até a data" type="date" value={filtros.ate} onChange={(e) => f("ate", e.target.value)} className={`${campo} min-w-0 flex-1`} />
+          </div>
+          <select aria-label="Diagnóstico" value={filtros.diagnostico} onChange={(e) => f("diagnostico", e.target.value as Filtros["diagnostico"])} className={campo}>
+            <option value="">Com e sem diagnóstico</option>
+            <option value="concluido">Diagnóstico concluído</option>
+            <option value="pendente">Só cadastro (não concluiu)</option>
+          </select>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4 accent-preto" checked={filtros.soQualificados} onChange={(e) => f("soQualificados", e.target.checked)} />
+              Só qualificados
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4 accent-preto" checked={filtros.soAutorizados} onChange={(e) => f("soAutorizados", e.target.checked)} />
+              Autorizam mensagens
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4 accent-preto" checked={filtros.agruparRecadastros} onChange={(e) => f("agruparRecadastros", e.target.checked)} />
+              Agrupar recadastros
+            </label>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-between text-sm text-cinza-texto">
+          <span>{filtrados.length} de {leads?.length ?? 0} registros</span>
+          <button type="button" className="font-medium underline underline-offset-2" onClick={() => setFiltros(FILTROS_INICIAIS)}>
+            Limpar filtros
+          </button>
+        </div>
+      </section>
+
+      {filtrados.length === 0 ? (
+        <div className="rounded-2xl bg-branco p-10 text-center text-cinza-texto">
+          {leads?.length ? "Nenhum lead com esses filtros." : "Ainda não há cadastros. Eles aparecerão aqui assim que o diagnóstico for respondido."}
+        </div>
+      ) : (
+        <>
+          {/* Tabela (telas médias e grandes) */}
+          <div className="hidden overflow-x-auto rounded-2xl bg-branco md:block">
+            <table className="w-full min-w-[960px] text-left text-sm">
+              <thead className="border-b border-cinza-borda text-xs uppercase tracking-wider text-cinza-texto">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Cadastro</th>
+                  <th className="px-4 py-3 font-semibold">Empreendedor</th>
+                  <th className="px-4 py-3 font-semibold">Contato</th>
+                  <th className="px-4 py-3 font-semibold">Diagnóstico</th>
+                  <th className="px-4 py-3 font-semibold">Origem</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold"><span className="sr-only">Ações</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtrados.map((l) => (
+                  <tr key={l.id} className="border-b border-cinza-borda/70 last:border-0 hover:bg-cinza/60">
+                    <td className="whitespace-nowrap px-4 py-3 text-cinza-texto">{dataHora(l.criado_em)}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold">{l.nome}</p>
+                      <p className="text-xs text-cinza-texto">
+                        {[l.negocio, l.segmento].filter(Boolean).join(" · ") || "—"}
+                        {l.recadastros > 1 && filtros.agruparRecadastros && (
+                          <span className="ml-1 rounded bg-cinza px-1.5 py-0.5 font-semibold">{l.recadastros} cadastros</span>
+                        )}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <a href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noopener noreferrer" className="block font-medium hover:underline">
+                        {formatarWhatsapp(l.whatsapp)}
+                      </a>
+                      <a href={linkInstagram(l.instagram)} target="_blank" rel="noopener noreferrer" className="block text-xs text-cinza-texto hover:underline">
+                        @{l.instagram}
+                      </a>
+                      {l.autoriza_mensagens && (
+                        <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-emerald-700">
+                          <MessageSquare className="size-3" aria-hidden /> autoriza mensagens
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {l.diagnostico_concluido ? (
+                        <>
+                          <p className="font-titulo text-lg font-extrabold">{l.percentual}%</p>
+                          <p className="text-xs text-cinza-texto">{CATEGORIA_ROTULO[l.categoria ?? ""]}</p>
+                          {l.qualificado && <span className="mt-0.5 inline-block rounded bg-amarelo px-1.5 py-0.5 text-xs font-bold">qualificado</span>}
+                        </>
+                      ) : (
+                        <span className="text-xs text-cinza-texto">Não concluído</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <p className="font-medium">{l.origem}</p>
+                      <p className="text-cinza-texto">{l.utm_campaign ?? ""}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} />
+                      {l.contato_solicitado_em && <p className="mt-1 text-xs text-orange-700">pediu conversa</p>}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Botao variante="fantasma" onClick={() => setAberto(l)} icone={<Eye className="size-4" aria-hidden />}>
+                        Ver
+                      </Botao>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Cartões (celular) */}
+          <ul className="space-y-3 md:hidden">
+            {filtrados.map((l) => (
+              <li key={l.id} className="rounded-2xl bg-branco p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">{l.nome}</p>
+                    <p className="text-xs text-cinza-texto">@{l.instagram} · {dataHora(l.criado_em)}</p>
+                  </div>
+                  <span className="font-titulo text-xl font-extrabold">
+                    {l.diagnostico_concluido ? `${l.percentual}%` : "—"}
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} />
+                  {l.qualificado && <span className="rounded bg-amarelo px-1.5 py-0.5 text-xs font-bold">qualificado</span>}
+                  <span className="text-xs text-cinza-texto">{l.origem}</span>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <a href={linkWhatsapp(l.whatsapp)} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-cinza text-sm font-semibold">
+                    WhatsApp
+                  </a>
+                  <Botao variante="escuro" className="flex-1" onClick={() => setAberto(l)}>Ver diagnóstico</Botao>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {aberto && (
+        <LeadDetalhe
+          lead={aberto}
+          aoFechar={() => setAberto(null)}
+          aoAlterar={(novo) => {
+            setLeads((ls) => ls?.map((l) => (l.id === novo.id ? { ...l, ...novo } : l)) ?? null);
+            setAberto((a) => (a ? { ...a, ...novo } : a));
+          }}
+          aoExcluir={(id) => {
+            setLeads((ls) => ls?.filter((l) => l.id !== id) ?? null);
+            setAberto(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
