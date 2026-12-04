@@ -3,7 +3,7 @@ import { ArrowUpRight, CheckCircle2, Info, MessageCircle } from "lucide-react";
 import { Aviso, Botao, BotaoLink } from "../components/ui";
 import { useConfig } from "../lib/config";
 import { solicitarContato, type Sessao } from "../lib/api";
-import { mensagemDeErro } from "../lib/supabase";
+import { mensagemDeErro } from "../lib/servidor";
 
 const MENTORAS = [
   {

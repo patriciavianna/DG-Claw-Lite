@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase, mensagemDeErro } from "../lib/supabase";
+import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao, Carregando } from "../components/ui";
 
 interface Config {
@@ -39,11 +39,10 @@ export function Configuracoes() {
   const [rodando, setRodando] = useState(false);
 
   useEffect(() => {
-    supabase!
-      .from("configuracoes")
-      .select("chave, valor, descricao, atualizado_em")
-      .then(({ data }) => {
-        const lista = ((data as Config[]) ?? []).sort((a, b) => ORDEM.indexOf(a.chave) - ORDEM.indexOf(b.chave));
+    chamarApi<Config[]>("/api/admin/config")
+      .catch(() => [] as Config[])
+      .then((data) => {
+        const lista = data.sort((a, b) => ORDEM.indexOf(a.chave) - ORDEM.indexOf(b.chave));
         setItens(lista);
         setValores(Object.fromEntries(lista.map((c) => [c.chave, c.valor])));
       });
@@ -53,23 +52,25 @@ export function Configuracoes() {
     const valor = (valores[chave] ?? "").trim();
     const erro = validar(chave, valor);
     if (erro) return setMsg((m) => ({ ...m, [chave]: { tipo: "erro", texto: erro } }));
-    const { error } = await supabase!.from("configuracoes").update({ valor }).eq("chave", chave);
-    setMsg((m) => ({
-      ...m,
-      [chave]: error ? { tipo: "erro", texto: mensagemDeErro(error) } : { tipo: "sucesso", texto: "Salvo." },
-    }));
+    try {
+      await chamarApi("/api/admin/config", { metodo: "PUT", corpo: { chave, valor } });
+      setMsg((m) => ({ ...m, [chave]: { tipo: "sucesso", texto: "Salvo." } }));
+    } catch (e) {
+      setMsg((m) => ({ ...m, [chave]: { tipo: "erro", texto: mensagemDeErro(e) } }));
+    }
   };
 
   const aplicarRetencao = async () => {
     if (!window.confirm("Apagar agora os cadastros mais antigos que o prazo de retenção (exceto matrículas)?")) return;
     setRodando(true);
-    const { data, error } = await supabase!.rpc("aplicar_retencao");
-    setRodando(false);
-    setRetencao(
-      error
-        ? { tipo: "erro", texto: mensagemDeErro(error) }
-        : { tipo: "sucesso", texto: `${data ?? 0} cadastro(s) antigo(s) excluído(s).` },
-    );
+    try {
+      const r = await chamarApi<{ apagados: number }>("/api/admin/retencao", { metodo: "POST", corpo: {} });
+      setRetencao({ tipo: "sucesso", texto: `${r.apagados} cadastro(s) antigo(s) excluído(s).` });
+    } catch (e) {
+      setRetencao({ tipo: "erro", texto: mensagemDeErro(e) });
+    } finally {
+      setRodando(false);
+    }
   };
 
   if (!itens) return <Carregando />;
@@ -105,8 +106,8 @@ export function Configuracoes() {
       <div className="rounded-2xl border border-red-200 bg-branco p-4">
         <p className="font-semibold">Rotina de retenção</p>
         <p className="mt-0.5 text-sm text-cinza-texto">
-          Exclui cadastros mais antigos que o prazo acima, exceto matrículas. O ideal é agendá-la no
-          Supabase (veja o README); este botão executa agora.
+          Exclui cadastros mais antigos que o prazo acima, exceto matrículas. Ela já roda sozinha todo
+          dia; este botão executa agora.
         </p>
         <Botao variante="perigo" className="mt-3" onClick={aplicarRetencao} carregando={rodando}>
           Aplicar retenção agora

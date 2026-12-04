@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { supabase, mensagemDeErro } from "../lib/supabase";
+import { acceptInvite, updateUser } from "@netlify/identity";
 import { Aviso, Botao, Campo } from "../components/ui";
 
-export function DefinirSenha({ convite, aoConcluir }: { convite: boolean; aoConcluir: () => void }) {
+export function DefinirSenha({ convite, token, aoConcluir }: { convite: boolean; token?: string; aoConcluir: () => void }) {
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
   const [erro, setErro] = useState("");
@@ -16,12 +16,11 @@ export function DefinirSenha({ convite, aoConcluir }: { convite: boolean; aoConc
     if (senha !== confirmacao) return setErro("As senhas não conferem.");
     setCarregando(true);
     try {
-      const { error } = await supabase!.auth.updateUser({ password: senha });
-      if (error) throw error;
-      window.history.replaceState({}, "", "/admin");
+      if (convite && token) await acceptInvite(token, senha);
+      else await updateUser({ password: senha });
       aoConcluir();
-    } catch (err) {
-      setErro(mensagemDeErro(err));
+    } catch {
+      setErro("Não foi possível salvar a senha. O link pode ter expirado; peça um novo.");
     } finally {
       setCarregando(false);
     }

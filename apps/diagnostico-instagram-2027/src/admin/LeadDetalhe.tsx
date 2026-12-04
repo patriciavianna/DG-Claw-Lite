@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
-import { supabase, mensagemDeErro } from "../lib/supabase";
+import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao } from "../components/ui";
 import { PERGUNTAS, calcularResultado, perguntaPorId, respostasCompletas } from "../lib/diagnostico";
 import {
@@ -23,6 +23,7 @@ interface Evento {
   alterado_em: string;
   alterado_por: string | null;
 }
+
 
 function descreverEvento(e: Evento): string {
   if (e.evento === "status")
@@ -63,12 +64,9 @@ export function LeadDetalhe({
   }, []);
 
   useEffect(() => {
-    supabase!
-      .from("historico_lead")
-      .select("id, evento, de, para, alterado_em, alterado_por")
-      .eq("lead_id", lead.id)
-      .order("alterado_em", { ascending: false })
-      .then(({ data }) => setHistorico((data as Evento[]) ?? []));
+    chamarApi<Evento[]>(`/api/admin/leads/${lead.id}/historico`)
+      .then(setHistorico)
+      .catch(() => setHistorico([]));
   }, [lead.id, lead.status, lead.autoriza_mensagens]);
 
   const resultado = lead.respostas && respostasCompletas(lead.respostas) ? calcularResultado(lead.respostas) : null;
@@ -76,19 +74,24 @@ export function LeadDetalhe({
   const salvarObs = async () => {
     setSalvando(true);
     setMensagem(null);
-    const { error } = await supabase!.from("leads").update({ observacoes: obs.trim() || null }).eq("id", lead.id);
-    setSalvando(false);
-    if (error) setMensagem({ tipo: "erro", texto: mensagemDeErro(error) });
-    else {
+    try {
+      await chamarApi(`/api/admin/leads/${lead.id}`, { metodo: "PATCH", corpo: { observacoes: obs.trim() } });
       aoAlterar({ id: lead.id, observacoes: obs.trim() || null });
       setMensagem({ tipo: "sucesso", texto: "Observações salvas." });
+    } catch (e) {
+      setMensagem({ tipo: "erro", texto: mensagemDeErro(e) });
+    } finally {
+      setSalvando(false);
     }
   };
 
   const revogar = async () => {
     if (!window.confirm(`Registrar que ${lead.nome} não quer mais receber mensagens comerciais?`)) return;
-    const { error } = await supabase!.from("leads").update({ autoriza_mensagens: false }).eq("id", lead.id);
-    if (error) return setMensagem({ tipo: "erro", texto: mensagemDeErro(error) });
+    try {
+      await chamarApi(`/api/admin/leads/${lead.id}`, { metodo: "PATCH", corpo: { revogarMensagens: true } });
+    } catch (e) {
+      return setMensagem({ tipo: "erro", texto: mensagemDeErro(e) });
+    }
     aoAlterar({
       id: lead.id,
       autoriza_mensagens: false,
@@ -101,8 +104,11 @@ export function LeadDetalhe({
 
   const excluir = async () => {
     if (!window.confirm(`Excluir definitivamente os dados de ${lead.nome}? Esta ação não pode ser desfeita.`)) return;
-    const { error } = await supabase!.from("leads").delete().eq("id", lead.id);
-    if (error) return setMensagem({ tipo: "erro", texto: mensagemDeErro(error) });
+    try {
+      await chamarApi(`/api/admin/leads/${lead.id}`, { metodo: "DELETE" });
+    } catch (e) {
+      return setMensagem({ tipo: "erro", texto: mensagemDeErro(e) });
+    }
     aoExcluir(lead.id);
   };
 
@@ -255,7 +261,10 @@ export function LeadDetalhe({
             <ul className="space-y-1.5 text-sm">
               {historico.map((h) => (
                 <li key={h.id} className="flex justify-between gap-3">
-                  <span>{descreverEvento(h)}</span>
+                  <span>
+                    {descreverEvento(h)}
+                    {h.alterado_por && <span className="text-cinza-texto"> · {h.alterado_por}</span>}
+                  </span>
                   <span className="shrink-0 text-xs text-cinza-texto">{dataHora(h.alterado_em)}</span>
                 </li>
               ))}

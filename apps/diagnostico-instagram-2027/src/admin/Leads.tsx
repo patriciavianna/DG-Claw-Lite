@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Eye, MessageSquare, RefreshCw, Search } from "lucide-react";
-import { supabase, mensagemDeErro } from "../lib/supabase";
+import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao, Carregando } from "../components/ui";
 import { baixarArquivo, gerarCsv } from "../lib/csv";
 import { PERGUNTAS, perguntaPorId } from "../lib/diagnostico";
@@ -49,21 +49,7 @@ const FILTROS_INICIAIS: Filtros = {
 const normalizar = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-async function carregarTodos(): Promise<Lead[]> {
-  const todos: Lead[] = [];
-  const pagina = 1000; // limite padrão de linhas por requisição no Supabase
-  for (let inicio = 0; ; inicio += pagina) {
-    const { data, error } = await supabase!
-      .from("vw_leads")
-      .select("*")
-      .order("criado_em", { ascending: false })
-      .range(inicio, inicio + pagina - 1);
-    if (error) throw error;
-    todos.push(...(data as Lead[]));
-    if (!data || data.length < pagina) break;
-  }
-  return todos;
-}
+const carregarTodos = () => chamarApi<Lead[]>("/api/admin/leads");
 
 function Indicador({ rotulo, valor, destaque }: { rotulo: string; valor: number | string; destaque?: boolean }) {
   return (
@@ -181,10 +167,11 @@ export function Leads() {
   const mudarStatus = async (lead: Lead, status: Status) => {
     const anterior = lead.status;
     setLeads((ls) => ls?.map((l) => (l.id === lead.id ? { ...l, status } : l)) ?? null);
-    const { error } = await supabase!.from("leads").update({ status }).eq("id", lead.id);
-    if (error) {
+    try {
+      await chamarApi(`/api/admin/leads/${lead.id}`, { metodo: "PATCH", corpo: { status } });
+    } catch (e) {
       setLeads((ls) => ls?.map((l) => (l.id === lead.id ? { ...l, status: anterior } : l)) ?? null);
-      setErro(`Não foi possível alterar o status de ${lead.nome}. ${mensagemDeErro(error)}`);
+      setErro(`Não foi possível alterar o status de ${lead.nome}. ${mensagemDeErro(e)}`);
     }
   };
 

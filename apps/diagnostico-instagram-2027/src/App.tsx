@@ -8,6 +8,12 @@ import { Carregando } from "./components/ui";
 // O painel só é baixado por quem acessa /admin
 const AdminApp = lazy(() => import("./admin/AdminApp"));
 
+// Links dos e-mails do Netlify Identity (convite, nova senha, confirmação)
+// chegam na raiz do site; levamos para o painel, que conclui o processo.
+if (/(invite|recovery|confirmation|email_change)_token=/.test(window.location.hash) && !window.location.pathname.startsWith("/admin")) {
+  window.history.replaceState({}, "", `/admin${window.location.hash}`);
+}
+
 export default function App() {
   const caminho = useCaminho().replace(/\/+$/, "") || "/";
 

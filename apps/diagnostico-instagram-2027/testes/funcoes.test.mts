@@ -1,0 +1,152 @@
+// Exercita as funções reais (publico, admin, retencao) contra o banco local.
+import assert from "node:assert/strict";
+import publico from "../netlify/functions/publico.mts";
+import adminFn from "../netlify/functions/admin.mts";
+import retencao from "../netlify/functions/retencao.mts";
+
+const SITE = "https://diagnostico.exemplo.com";
+const g = globalThis as Record<string, unknown>;
+
+function logar(email: string | null, roles: string[] = []) {
+  g.netlifyIdentityContext = email
+    ? { url: `${SITE}/.netlify/identity`, user: { sub: `id-${email}`, email, app_metadata: { roles } } }
+    : undefined;
+}
+
+async function chamar(fn: (r: Request) => Promise<Response>, metodo: string, caminho: string, corpo?: unknown, origem = SITE) {
+  const r = await fn(new Request(SITE + caminho, {
+    method: metodo,
+    headers: { "Content-Type": "application/json", Origin: origem },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  }));
+  const dados = await r.json().catch(() => null);
+  return { status: r.status, dados };
+}
+
+let ok = 0;
+const caso = async (nome: string, f: () => Promise<void>) => { await f(); ok++; console.log("  ✓", nome); };
+
+// ---------------- Público ----------------
+const cfg = await chamar(publico, "GET", "/api/config");
+await caso("config pública só traz chaves públicas", async () => {
+  assert.equal(cfg.status, 200);
+  assert.equal(cfg.dados.link_mentoria, "https://divulgacaoemmaos.netlify.app/");
+  assert.equal(cfg.dados.limite_qualificado, undefined);
+});
+
+const cad = await chamar(publico, "POST", "/api/cadastro", {
+  nome: "Maria da Silva", whatsapp: "+5511987654321", instagram: "maria.doces", email: "maria@exemplo.com",
+  aceiteAviso: true, versaoAviso: "v1-2026-12", canalWhatsapp: true, canalEmail: false,
+  origem: { utm_source: "instagram", utm_medium: "organic", utm_campaign: "diagnostico2027", utm_content: "patricia_vianna" },
+});
+await caso("cadastro devolve id e token", async () => {
+  assert.equal(cad.status, 201);
+  assert.match(cad.dados.leadId, /^[0-9a-f-]{36}$/);
+  assert.equal(typeof cad.dados.token, "string");
+});
+const sessao = cad.dados;
+
+await caso("cadastro inválido vira erro 400 amigável", async () => {
+  const r = await chamar(publico, "POST", "/api/cadastro", { nome: "Maria", whatsapp: "+5511987654321", instagram: "m", aceiteAviso: true });
+  assert.equal(r.status, 400);
+  assert.equal(r.dados.erro, "Informe o nome completo.");
+});
+await caso("sem ciência do aviso é recusado", async () => {
+  const r = await chamar(publico, "POST", "/api/cadastro", { nome: "Maria Silva", whatsapp: "+5511987654321", instagram: "m" });
+  assert.equal(r.status, 400);
+});
+await caso("POST vindo de outro site é bloqueado", async () => {
+  const r = await chamar(publico, "POST", "/api/cadastro", {}, "https://golpe.exemplo.net");
+  assert.equal(r.status, 403);
+});
+await caso("campo-isca preenchido é recusado", async () => {
+  const r = await chamar(publico, "POST", "/api/cadastro", { site: "x" });
+  assert.equal(r.status, 400);
+});
+
+const resp = { oferta: 2, bio: 0, destaques: 1, conteudo: 1, confianca: 0, conversao: 0, ia: 2 };
+await caso("diagnóstico calculado no servidor", async () => {
+  const r = await chamar(publico, "POST", "/api/diagnostico", { ...sessao, respostas: resp });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.dados, { pontos: 6, percentual: 43, categoria: "desenvolvimento", prioridades: ["conversao", "bio", "confianca"] });
+});
+await caso("token errado não grava", async () => {
+  const r = await chamar(publico, "POST", "/api/diagnostico", { leadId: sessao.leadId, token: "x", respostas: resp });
+  assert.equal(r.status, 403);
+});
+await caso("pedido de contato registrado", async () => {
+  const r = await chamar(publico, "POST", "/api/contato", sessao);
+  assert.equal(r.status, 200);
+});
+
+// ---------------- Painel: sem login / sem papel ----------------
+logar(null);
+await caso("painel sem login → 401", async () => {
+  assert.equal((await chamar(adminFn, "GET", "/api/admin/leads")).status, 401);
+});
+logar("curiosa@exemplo.com", []);
+await caso("conta sem papel → 403", async () => {
+  assert.equal((await chamar(adminFn, "GET", "/api/admin/leads")).status, 403);
+});
+
+// ---------------- Painel: administradora ----------------
+logar("ana@exemplo.com", ["admin"]);
+await caso("administradora vê leads, sem token_hash", async () => {
+  const r = await chamar(adminFn, "GET", "/api/admin/leads");
+  assert.equal(r.status, 200);
+  assert.equal(r.dados.length, 1);
+  const l = r.dados[0];
+  assert.equal(l.token_hash, undefined);
+  assert.equal(l.status, "reuniao_solicitada");
+  assert.equal(l.percentual, 43);
+  assert.equal(l.qualificado, true);
+  assert.equal(l.abordagem, "organizacao");
+  assert.equal(l.utm_content, "patricia_vianna");
+  assert.equal(l.canal_whatsapp, true);
+});
+await caso("muda status com autor no histórico", async () => {
+  const r = await chamar(adminFn, "PATCH", `/api/admin/leads/${sessao.leadId}`, { status: "matriculado" });
+  assert.equal(r.status, 200);
+  assert.equal(r.dados.status, "matriculado");
+  const h = await chamar(adminFn, "GET", `/api/admin/leads/${sessao.leadId}/historico`);
+  assert.ok(h.dados.some((e: { para: string; alterado_por: string }) => e.para === "matriculado" && e.alterado_por === "ana@exemplo.com"));
+});
+await caso("status inválido recusado", async () => {
+  assert.equal((await chamar(adminFn, "PATCH", `/api/admin/leads/${sessao.leadId}`, { status: "vip" })).status, 400);
+});
+await caso("revoga autorização de mensagens", async () => {
+  const r = await chamar(adminFn, "PATCH", `/api/admin/leads/${sessao.leadId}`, { revogarMensagens: true });
+  assert.equal(r.dados.autoriza_mensagens, false);
+  assert.ok(r.dados.mensagens_revogadas_em);
+});
+await caso("salva configuração (só https)", async () => {
+  assert.equal((await chamar(adminFn, "PUT", "/api/admin/config", { chave: "link_contato", valor: "javascript:x" })).status, 400);
+  assert.equal((await chamar(adminFn, "PUT", "/api/admin/config", { chave: "link_contato", valor: "https://wa.me/5511900000000" })).status, 200);
+  const c = await chamar(publico, "GET", "/api/config");
+  assert.equal(c.dados.link_contato, "https://wa.me/5511900000000");
+});
+await caso("administradora comum não gerencia acessos", async () => {
+  assert.equal((await chamar(adminFn, "POST", "/api/admin/usuarios", { email: "x@exemplo.com" })).status, 403);
+});
+await caso("escrita no painel vinda de outro site é bloqueada", async () => {
+  assert.equal((await chamar(adminFn, "PATCH", `/api/admin/leads/${sessao.leadId}`, { status: "novo" }, "https://golpe.exemplo.net")).status, 403);
+});
+
+// ---------------- Principal via ADMIN_PRINCIPAIS ----------------
+logar("dona@exemplo.com", []);
+await caso("e-mail em ADMIN_PRINCIPAIS é principal", async () => {
+  const r = await chamar(adminFn, "GET", "/api/admin/eu");
+  assert.equal(r.dados.papel, "owner");
+});
+await caso("retenção manual e agendada rodam", async () => {
+  const r = await chamar(adminFn, "POST", "/api/admin/retencao", {});
+  assert.equal(r.dados.apagados, 0);
+  await retencao();
+});
+await caso("exclusão (LGPD)", async () => {
+  assert.equal((await chamar(adminFn, "DELETE", `/api/admin/leads/${sessao.leadId}`)).status, 200);
+  assert.equal((await chamar(adminFn, "GET", "/api/admin/leads")).dados.length, 0);
+});
+
+console.log(`OK — ${ok} verificações das funções passaram.`);
+process.exit(0);

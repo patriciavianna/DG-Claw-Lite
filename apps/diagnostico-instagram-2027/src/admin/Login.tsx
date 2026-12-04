@@ -1,9 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { LogIn } from "lucide-react";
-import { supabase, mensagemDeErro } from "../lib/supabase";
+import { login, requestPasswordRecovery } from "@netlify/identity";
 import { Aviso, Botao, Campo } from "../components/ui";
 
-export function Login() {
+function traduzir(e: unknown): string {
+  const msg = (e as Error)?.message ?? "";
+  if (/invalid|password|credentials|grant/i.test(msg)) return "E-mail ou senha incorretos.";
+  if (/confirm/i.test(msg)) return "Confirme seu e-mail pelo link recebido antes de entrar.";
+  if (/rate|too many/i.test(msg)) return "Muitas tentativas seguidas. Aguarde alguns minutos.";
+  return "Não foi possível entrar agora. Tente novamente.";
+}
+
+export function Login({ aoEntrar }: { aoEntrar: () => void }) {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [modo, setModo] = useState<"entrar" | "recuperar">("entrar");
@@ -13,26 +21,22 @@ export function Login() {
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
-    if (!supabase) return;
     setErro("");
     setOk("");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setErro("Informe um e-mail válido.");
+    if (modo === "entrar" && !senha) return setErro("Informe a senha.");
     setCarregando(true);
     try {
       if (modo === "entrar") {
-        if (!senha) return setErro("Informe a senha.");
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha });
-        if (error) throw error;
+        await login(email.trim(), senha);
+        aoEntrar();
       } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/admin`,
-        });
-        if (error) throw error;
-        // Mesma mensagem exista ou não a conta (não revela quem é administrador)
+        await requestPasswordRecovery(email.trim()).catch(() => undefined);
+        // Mesma mensagem exista ou não a conta (não revela quem é administradora)
         setOk("Se este e-mail tiver acesso ao painel, você receberá um link para criar uma nova senha.");
       }
     } catch (err) {
-      setErro(mensagemDeErro(err));
+      setErro(traduzir(err));
     } finally {
       setCarregando(false);
     }
@@ -48,23 +52,11 @@ export function Login() {
             : "Enviaremos um link para você definir uma nova senha."}
         </p>
       </div>
-      <Campo
-        id="login-email"
-        rotulo="E-mail"
-        type="email"
-        autoComplete="username"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-      />
+      <Campo id="login-email" rotulo="E-mail" type="email" autoComplete="username" value={email}
+        onChange={(e) => setEmail(e.target.value)} />
       {modo === "entrar" && (
-        <Campo
-          id="login-senha"
-          rotulo="Senha"
-          type="password"
-          autoComplete="current-password"
-          value={senha}
-          onChange={(e) => setSenha(e.target.value)}
-        />
+        <Campo id="login-senha" rotulo="Senha" type="password" autoComplete="current-password" value={senha}
+          onChange={(e) => setSenha(e.target.value)} />
       )}
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       {ok && <Aviso tipo="sucesso">{ok}</Aviso>}

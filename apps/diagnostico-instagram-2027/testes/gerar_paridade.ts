@@ -1,6 +1,6 @@
 // Gera SQL que confere, para as 2.187 combinações de respostas, que a função
 // calcular_diagnostico do banco devolve o mesmo que src/lib/diagnostico.ts.
-import { calcularResultado, decodificarRespostas } from "../../src/lib/diagnostico.ts";
+import { calcularResultado, decodificarRespostas } from "../src/lib/diagnostico.ts";
 
 const linhas: string[] = [];
 for (let n = 0; n < 3 ** 7; n++) {

@@ -1,19 +1,13 @@
 -- =====================================================================
 -- Diagnóstico Instagram 2027 — cadastro de empreendedores e painel de leads
 -- Mentoria Divulgação em Mãos (Patrícia Vianna e Patrícia Penha)
+-- Netlify Database (PostgreSQL). Aplicada automaticamente a cada deploy.
 --
--- Modelo de segurança
---   * Visitantes (papel "anon") NÃO leem nenhuma tabela de leads.
---     Eles só chamam três funções: registrar_lead, salvar_diagnostico e
---     solicitar_contato. As duas últimas exigem o token secreto devolvido no
---     cadastro, que fica apenas no navegador de quem se cadastrou.
---   * A pontuação, a categoria e as prioridades são calculadas AQUI, no
---     servidor, a partir das respostas. O navegador não decide o resultado
---     que fica gravado.
---   * Só quem está na tabela "administradores" lê e altera leads. Ter uma
---     conta no Supabase Auth, sozinho, não dá acesso a nada.
---   * Administradores são cadastrados pela Edge Function "admin-usuarios"
---     (a chave service_role fica só no servidor do Supabase).
+-- Segurança: o navegador nunca fala direto com o banco. Todo acesso passa
+-- pelas Netlify Functions (netlify/functions), que validam os dados e, nas
+-- rotas do painel, exigem login do Netlify Identity com papel de administradora.
+-- A pontuação, a categoria e as prioridades são calculadas AQUI, no banco.
+-- NÃO edite este arquivo depois de aplicado: crie uma nova migração.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -22,42 +16,6 @@
 create type public.status_comercial as enum (
   'novo', 'contatado', 'interessado', 'reuniao_solicitada', 'matriculado'
 );
-
-create type public.papel_admin as enum ('owner', 'admin');
-
--- ---------------------------------------------------------------------
--- Administradores
--- ---------------------------------------------------------------------
-create table public.administradores (
-  user_id     uuid primary key references auth.users (id) on delete cascade,
-  email       text not null,
-  nome        text,
-  papel       public.papel_admin not null default 'admin',
-  criado_em   timestamptz not null default now(),
-  criado_por  uuid references auth.users (id) on delete set null
-);
-
-comment on table public.administradores is
-  'Quem pode acessar o painel /admin. "owner" também gerencia outros administradores.';
-
-create or replace function public.is_admin()
-returns boolean
-language sql stable security definer
-set search_path = public
-as $$
-  select exists (select 1 from public.administradores where user_id = auth.uid());
-$$;
-
-create or replace function public.is_owner()
-returns boolean
-language sql stable security definer
-set search_path = public
-as $$
-  select exists (
-    select 1 from public.administradores
-    where user_id = auth.uid() and papel = 'owner'
-  );
-$$;
 
 -- ---------------------------------------------------------------------
 -- Configurações editáveis pelo painel
@@ -68,7 +26,7 @@ create table public.configuracoes (
   descricao      text,
   publica        boolean not null default true,
   atualizado_em  timestamptz not null default now(),
-  atualizado_por uuid references auth.users (id) on delete set null,
+  atualizado_por text,
   constraint configuracoes_link_https check (
     chave not like 'link\_%' or valor = '' or valor ~ '^https://[^\s<>"'']+$'
   ),
@@ -196,7 +154,7 @@ create table public.historico_lead (
   evento       text not null,              -- 'status', 'mensagens_revogadas', 'contato_solicitado'
   de           text,
   para         text,
-  alterado_por uuid references auth.users (id) on delete set null,
+  alterado_por text,              -- e-mail da administradora (vazio = sistema)
   alterado_em  timestamptz not null default now()
 );
 
@@ -212,7 +170,7 @@ begin
 
   if new.status is distinct from old.status then
     insert into public.historico_lead (lead_id, evento, de, para, alterado_por)
-    values (new.id, 'status', old.status::text, new.status::text, auth.uid());
+    values (new.id, 'status', old.status::text, new.status::text, nullif(current_setting('app.autor', true), ''));
   end if;
 
   -- A autorização comercial só pode ser RETIRADA pelo painel, nunca concedida
@@ -229,13 +187,13 @@ begin
     new.canal_email := false;
     new.mensagens_revogadas_em := now();
     insert into public.historico_lead (lead_id, evento, de, para, alterado_por)
-    values (new.id, 'mensagens_revogadas', 'autorizado', 'revogado', auth.uid());
+    values (new.id, 'mensagens_revogadas', 'autorizado', 'revogado', nullif(current_setting('app.autor', true), ''));
   elsif old.autoriza_mensagens and not (new.canal_whatsapp or new.canal_email) then
     -- retirou o último canal: equivale a revogar
     new.autoriza_mensagens := false;
     new.mensagens_revogadas_em := now();
     insert into public.historico_lead (lead_id, evento, de, para, alterado_por)
-    values (new.id, 'mensagens_revogadas', 'autorizado', 'revogado', auth.uid());
+    values (new.id, 'mensagens_revogadas', 'autorizado', 'revogado', nullif(current_setting('app.autor', true), ''));
   end if;
 
   return new;
@@ -253,7 +211,7 @@ set search_path = public
 as $$
 begin
   new.atualizado_em := now();
-  new.atualizado_por := auth.uid();
+  new.atualizado_por := nullif(current_setting('app.autor', true), '');
   return new;
 end;
 $$;
@@ -263,10 +221,9 @@ create trigger configuracoes_atualizacao
   for each row execute function public.tg_config_atualizacao();
 
 -- ---------------------------------------------------------------------
--- Visão consolidada para o painel (respeita as permissões de quem consulta)
+-- Visão consolidada para o painel (sem o hash do token)
 -- ---------------------------------------------------------------------
 create or replace view public.vw_leads
-with (security_invoker = true)
 as
 select
   l.id, l.nome, l.whatsapp, l.instagram, l.email, l.negocio, l.segmento,
@@ -545,7 +502,7 @@ $$;
 -- ---------------------------------------------------------------------
 -- Retenção: apaga cadastros mais antigos que "retencao_meses",
 -- exceto matrículas (que passam a ser relação de cliente).
--- Executada por agendamento (pg_cron, ver README) ou pelo painel.
+-- Executada diariamente pela função agendada "retencao" ou pelo painel.
 -- ---------------------------------------------------------------------
 create or replace function public.aplicar_retencao()
 returns int
@@ -556,11 +513,6 @@ declare
   v_meses int;
   v_apagados int;
 begin
-  -- Pelo painel, só administradores. Pelo agendador (sem usuário), roda como dono.
-  if auth.uid() is not null and not public.is_admin() then
-    raise exception 'Sem permissão.' using errcode = '42501';
-  end if;
-
   select valor::int into v_meses from public.configuracoes
   where chave = 'retencao_meses' and valor ~ '^[0-9]{1,3}$';
   v_meses := greatest(coalesce(v_meses, 24), 1);
@@ -574,77 +526,44 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- Permissões
+-- Operações do painel (chamadas pelas funções de administração, que já
+-- conferiram o login). p_autor = e-mail de quem fez a alteração.
 -- ---------------------------------------------------------------------
-alter table public.administradores enable row level security;
-alter table public.configuracoes   enable row level security;
-alter table public.leads           enable row level security;
-alter table public.diagnosticos    enable row level security;
-alter table public.historico_lead  enable row level security;
-alter table public.perguntas       enable row level security;
+create or replace function public.admin_atualizar_lead(
+  p_id        uuid,
+  p_autor     text,
+  p_status    text    default null,
+  p_obs       text    default null,
+  p_mudar_obs boolean default false,
+  p_revogar   boolean default false
+)
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+  perform set_config('app.autor', coalesce(p_autor, ''), true);
+  update public.leads set
+    status = coalesce(p_status::public.status_comercial, status),
+    observacoes = case when p_mudar_obs then public._limpa(p_obs, 5000) else observacoes end,
+    autoriza_mensagens = case when p_revogar then false else autoriza_mensagens end
+  where id = p_id;
+  if not found then
+    raise exception 'Lead não encontrado.' using errcode = '22023';
+  end if;
+end;
+$$;
 
--- Tira tudo e devolve só o necessário
-revoke all on public.administradores, public.configuracoes, public.leads,
-              public.diagnosticos, public.historico_lead, public.perguntas,
-              public.vw_leads
-  from anon, authenticated, public;
-
--- Configurações: visitante lê só as públicas (links e dados do aviso)
-grant select on public.configuracoes to anon, authenticated;
-create policy configuracoes_leitura on public.configuracoes
-  for select to anon, authenticated
-  using (publica or public.is_admin());
-
-grant update (valor) on public.configuracoes to authenticated;
-create policy configuracoes_edicao_admin on public.configuracoes
-  for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
-
--- Perguntas: leitura para todos (não há dado pessoal)
-grant select on public.perguntas to anon, authenticated;
-create policy perguntas_leitura on public.perguntas for select to anon, authenticated using (true);
-
--- Leads: somente administradores. token_hash nunca é exposto.
-grant select (
-  id, nome, whatsapp, instagram, email, negocio, segmento, cadastro_original_id,
-  aviso_privacidade_em, versao_aviso,
-  autoriza_mensagens, canal_whatsapp, canal_email, autoriza_mensagens_em, mensagens_revogadas_em,
-  utm_source, utm_medium, utm_campaign, utm_content, utm_term, referrer,
-  status, observacoes, contato_solicitado_em, criado_em, atualizado_em
-) on public.leads to authenticated;
-grant update (status, observacoes, autoriza_mensagens, canal_whatsapp, canal_email)
-  on public.leads to authenticated;
-grant delete on public.leads to authenticated;
-
-create policy leads_leitura_admin on public.leads
-  for select to authenticated using (public.is_admin());
-create policy leads_edicao_admin on public.leads
-  for update to authenticated using (public.is_admin()) with check (public.is_admin());
-create policy leads_exclusao_admin on public.leads
-  for delete to authenticated using (public.is_admin());
-
-grant select on public.diagnosticos to authenticated;
-create policy diagnosticos_leitura_admin on public.diagnosticos
-  for select to authenticated using (public.is_admin());
-
-grant select on public.historico_lead to authenticated;
-create policy historico_leitura_admin on public.historico_lead
-  for select to authenticated using (public.is_admin());
-
-grant select on public.vw_leads to authenticated;
-
--- Lista de administradores: visível para administradores; alterações só pela Edge Function
-grant select on public.administradores to authenticated;
-create policy administradores_leitura on public.administradores
-  for select to authenticated using (public.is_admin());
-
--- Funções: ninguém executa por padrão; liberamos apenas o necessário
-revoke execute on all functions in schema public from public, anon, authenticated;
-
-grant execute on function public.registrar_lead(text, text, text, text, text, text, boolean, text, boolean, boolean, jsonb)
-  to anon, authenticated;
-grant execute on function public.salvar_diagnostico(uuid, text, jsonb) to anon, authenticated;
-grant execute on function public.solicitar_contato(uuid, text) to anon, authenticated;
-grant execute on function public.is_admin() to anon, authenticated;
-grant execute on function public.is_owner() to authenticated;
-grant execute on function public.aplicar_retencao() to authenticated;
+create or replace function public.admin_salvar_config(p_chave text, p_valor text, p_autor text)
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+  perform set_config('app.autor', coalesce(p_autor, ''), true);
+  update public.configuracoes set valor = btrim(coalesce(p_valor, '')) where chave = p_chave;
+  if not found then
+    raise exception 'Configuração desconhecida.' using errcode = '22023';
+  end if;
+end;
+$$;

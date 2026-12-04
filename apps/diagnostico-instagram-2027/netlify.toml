@@ -2,6 +2,11 @@
   command = "npm run build"
   publish = "dist"
 
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Rotas do aplicativo (React). As rotas /api/* são das funções e têm prioridade.
 [[redirects]]
   from = "/*"
   to = "/index.html"

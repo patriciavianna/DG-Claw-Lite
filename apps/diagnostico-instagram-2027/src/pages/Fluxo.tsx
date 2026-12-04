@@ -9,7 +9,7 @@ import { Conversao } from "./Conversao";
 import { PERGUNTAS, respostasCompletas, type Respostas, type Valor } from "../lib/diagnostico";
 import { CADASTRO_VAZIO, type DadosCadastro } from "../lib/validacao";
 import { registrarLead, salvarDiagnostico, type Sessao } from "../lib/api";
-import { mensagemDeErro } from "../lib/supabase";
+import { mensagemDeErro } from "../lib/servidor";
 
 type Etapa = "inicio" | "cadastro" | "perguntas" | "resultado";
 

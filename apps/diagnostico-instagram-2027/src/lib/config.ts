@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "./supabase";
+import { lerConfigServidor } from "./servidor";
 
 export interface ConfigPublica {
   link_mentoria: string;
@@ -25,18 +25,15 @@ export function linkSeguro(v: string | undefined): string {
 let cache: Promise<ConfigPublica> | null = null;
 
 export function carregarConfig(): Promise<ConfigPublica> {
-  if (!supabase) return Promise.resolve(CONFIG_PADRAO);
-  cache ??= (async () => {
-    const { data, error } = await supabase.from("configuracoes").select("chave, valor");
-    if (error || !data) return CONFIG_PADRAO;
+  cache ??= lerConfigServidor().then((dados) => {
     const cfg = { ...CONFIG_PADRAO };
-    for (const { chave, valor } of data as { chave: string; valor: string }[]) {
-      if (chave in cfg) (cfg as Record<string, string>)[chave] = valor;
+    for (const [chave, valor] of Object.entries(dados ?? {})) {
+      if (chave in cfg && typeof valor === "string") (cfg as Record<string, string>)[chave] = valor;
     }
     cfg.link_mentoria = linkSeguro(cfg.link_mentoria) || CONFIG_PADRAO.link_mentoria;
     cfg.link_contato = linkSeguro(cfg.link_contato);
     return cfg;
-  })();
+  });
   return cache;
 }
 

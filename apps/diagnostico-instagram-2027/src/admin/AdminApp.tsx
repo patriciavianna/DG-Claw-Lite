@@ -1,17 +1,25 @@
-import { useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { supabase, tipoLinkAuth } from "../lib/supabase";
+import { useCallback, useEffect, useState } from "react";
+import { getUser, handleAuthCallback, logout } from "@netlify/identity";
+import { chamarApi, ErroApi, servidorDisponivel } from "../lib/servidor";
 import { Aviso, Botao, Carregando, Marca } from "../components/ui";
 import { Login } from "./Login";
 import { DefinirSenha } from "./DefinirSenha";
 import { Painel } from "./Painel";
 
 export interface Admin {
-  user_id: string;
   email: string;
   nome: string | null;
   papel: "owner" | "admin";
 }
+
+type Estado =
+  | { tipo: "carregando" }
+  | { tipo: "sem-servidor" }
+  | { tipo: "sem-identity" }
+  | { tipo: "login"; aviso?: string }
+  | { tipo: "senha"; convite: boolean; token?: string }
+  | { tipo: "sem-acesso"; email: string; motivo: string }
+  | { tipo: "painel"; admin: Admin };
 
 function Moldura({ children }: { children: React.ReactNode }) {
   return (
@@ -28,9 +36,7 @@ function Moldura({ children }: { children: React.ReactNode }) {
 }
 
 export default function AdminApp() {
-  const [sessao, setSessao] = useState<Session | null | undefined>(undefined);
-  const [admin, setAdmin] = useState<Admin | null | undefined>(undefined);
-  const [definirSenha, setDefinirSenha] = useState(tipoLinkAuth !== null);
+  const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
 
   useEffect(() => {
     document.title = "Painel de Leads — Divulgação em Mãos";
@@ -41,80 +47,98 @@ export default function AdminApp() {
     return () => meta.remove();
   }, []);
 
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSessao(data.session));
-    const { data } = supabase.auth.onAuthStateChange((evento, s) => {
-      if (evento === "PASSWORD_RECOVERY") setDefinirSenha(true);
-      setSessao(s);
-    });
-    return () => data.subscription.unsubscribe();
+  const verificar = useCallback(async () => {
+    setEstado({ tipo: "carregando" });
+    let usuario;
+    try {
+      usuario = await getUser();
+    } catch {
+      return setEstado({ tipo: "sem-identity" });
+    }
+    if (!usuario) return setEstado({ tipo: "login" });
+    try {
+      const admin = await chamarApi<Admin>("/api/admin/eu");
+      setEstado({ tipo: "painel", admin });
+    } catch (e) {
+      if (e instanceof ErroApi && (e.status === 401 || e.status === 403)) {
+        setEstado({ tipo: "sem-acesso", email: usuario.email ?? "", motivo: e.message });
+      } else {
+        setEstado({ tipo: "login", aviso: e instanceof Error ? e.message : undefined });
+      }
+    }
   }, []);
 
   useEffect(() => {
-    if (!supabase || sessao === undefined) return;
-    if (!sessao) {
-      setAdmin(null);
-      return;
-    }
-    setAdmin(undefined);
-    supabase
-      .from("administradores")
-      .select("user_id, email, nome, papel")
-      .eq("user_id", sessao.user.id)
-      .maybeSingle()
-      .then(({ data }) => setAdmin((data as Admin) ?? null));
-  }, [sessao?.user.id]);
+    (async () => {
+      if (!(await servidorDisponivel())) return setEstado({ tipo: "sem-servidor" });
+      try {
+        const r = await handleAuthCallback();
+        window.history.replaceState({}, "", "/admin");
+        if (r?.type === "invite" && r.token) return setEstado({ tipo: "senha", convite: true, token: r.token });
+        if (r?.type === "recovery") return setEstado({ tipo: "senha", convite: false });
+      } catch {
+        window.history.replaceState({}, "", "/admin");
+        return setEstado({ tipo: "login", aviso: "O link usado expirou ou já foi usado. Peça um novo." });
+      }
+      verificar();
+    })();
+  }, [verificar]);
 
   const sair = async () => {
-    await supabase?.auth.signOut();
-    setDefinirSenha(false);
+    try {
+      await logout();
+    } finally {
+      setEstado({ tipo: "login" });
+    }
   };
 
-  if (!supabase) {
-    return (
-      <Moldura>
-        <Aviso tipo="alerta" titulo="Banco de dados não configurado">
-          O painel precisa do Supabase. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY e publique
-          novamente (veja o README).
-        </Aviso>
-      </Moldura>
-    );
+  switch (estado.tipo) {
+    case "carregando":
+      return <Carregando texto="Verificando acesso…" />;
+    case "sem-servidor":
+      return (
+        <Moldura>
+          <Aviso tipo="alerta" titulo="Painel indisponível neste endereço">
+            O painel só funciona no site publicado no Netlify, com o banco de dados ativo. Se você
+            está testando no computador, use <code>npx netlify dev</code> (veja o README).
+          </Aviso>
+        </Moldura>
+      );
+    case "sem-identity":
+      return (
+        <Moldura>
+          <Aviso tipo="alerta" titulo="Login ainda não ativado">
+            Ative o Netlify Identity no painel do Netlify: Project configuration → Identity →
+            Enable Identity (veja o README).
+          </Aviso>
+        </Moldura>
+      );
+    case "login":
+      return (
+        <Moldura>
+          {estado.aviso && <Aviso tipo="alerta" className="mb-4">{estado.aviso}</Aviso>}
+          <Login aoEntrar={verificar} />
+        </Moldura>
+      );
+    case "senha":
+      return (
+        <Moldura>
+          <DefinirSenha convite={estado.convite} token={estado.token} aoConcluir={verificar} />
+        </Moldura>
+      );
+    case "sem-acesso":
+      return (
+        <Moldura>
+          <Aviso tipo="erro" titulo="Acesso não autorizado">
+            {estado.motivo} ({estado.email}). Peça a uma administradora principal que libere o seu
+            acesso.
+          </Aviso>
+          <Botao className="mt-5 w-full" variante="escuro" onClick={sair}>
+            Sair
+          </Botao>
+        </Moldura>
+      );
+    case "painel":
+      return <Painel admin={estado.admin} aoSair={sair} />;
   }
-
-  if (sessao === undefined) return <Carregando texto="Verificando acesso…" />;
-
-  if (definirSenha && sessao) {
-    return (
-      <Moldura>
-        <DefinirSenha convite={tipoLinkAuth === "invite"} aoConcluir={() => setDefinirSenha(false)} />
-      </Moldura>
-    );
-  }
-
-  if (!sessao) {
-    return (
-      <Moldura>
-        <Login />
-      </Moldura>
-    );
-  }
-
-  if (admin === undefined) return <Carregando texto="Verificando permissões…" />;
-
-  if (admin === null) {
-    return (
-      <Moldura>
-        <Aviso tipo="erro" titulo="Acesso não autorizado">
-          A conta {sessao.user.email} não tem permissão para acessar o painel. Peça a uma
-          administradora principal que libere o seu acesso.
-        </Aviso>
-        <Botao className="mt-5 w-full" variante="escuro" onClick={sair}>
-          Sair
-        </Botao>
-      </Moldura>
-    );
-  }
-
-  return <Painel admin={admin} aoSair={sair} />;
 }

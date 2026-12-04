@@ -1,0 +1,73 @@
+// Rotas públicas do diagnóstico. São as únicas portas de entrada do visitante:
+// cadastrar, salvar o próprio diagnóstico (com o token recebido no cadastro),
+// pedir contato e ler as configurações públicas (links e dados do aviso).
+import type { Config } from "@netlify/functions";
+import { db } from "../lib/db.ts";
+import { erro, json, lerJson, origemValida, texto, tratarErro } from "../lib/http.ts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CONFIG_PUBLICA = ["link_mentoria", "link_contato", "controlador_nome", "contato_privacidade", "retencao_meses"];
+
+function sessao(corpo: Record<string, unknown>) {
+  const leadId = texto(corpo.leadId, 40);
+  const token = texto(corpo.token, 100);
+  if (!leadId || !UUID.test(leadId) || !token) return null;
+  return { leadId, token };
+}
+
+export default async (req: Request) => {
+  const rota = new URL(req.url).pathname.replace(/\/+$/, "");
+  try {
+    if (rota === "/api/config" && req.method === "GET") {
+      const linhas = await db.sql<{ chave: string; valor: string }>`
+        select chave, valor from configuracoes where publica`;
+      const publicas = linhas.filter((l) => CONFIG_PUBLICA.includes(l.chave));
+      return new Response(JSON.stringify(Object.fromEntries(publicas.map((l) => [l.chave, l.valor]))), {
+        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60" },
+      });
+    }
+
+    if (req.method !== "POST") return erro("Método não permitido.", 405);
+    if (!origemValida(req)) return erro("Origem não permitida.", 403);
+    const corpo = await lerJson(req);
+
+    if (rota === "/api/cadastro") {
+      if (corpo.site) return erro("Pedido inválido.", 400); // campo-isca preenchido por robô
+      const origem = typeof corpo.origem === "object" && corpo.origem ? corpo.origem : {};
+      const [linha] = await db.sql<{ r: { id: string; token: string } }>`
+        select registrar_lead(
+          ${texto(corpo.nome, 200)}, ${texto(corpo.whatsapp, 30)}, ${texto(corpo.instagram, 100)},
+          ${texto(corpo.email, 254)}, ${texto(corpo.negocio, 120)}, ${texto(corpo.segmento, 120)},
+          ${corpo.aceiteAviso === true}, ${texto(corpo.versaoAviso, 40)},
+          ${corpo.canalWhatsapp === true}, ${corpo.canalEmail === true},
+          ${JSON.stringify(origem)}::jsonb
+        ) as r`;
+      return json({ leadId: linha.r.id, token: linha.r.token }, 201);
+    }
+
+    if (rota === "/api/diagnostico") {
+      const s = sessao(corpo);
+      if (!s) return erro("Cadastro não encontrado. Recomece o diagnóstico.", 403);
+      const respostas = corpo.respostas && typeof corpo.respostas === "object" ? corpo.respostas : null;
+      if (!respostas) return erro("Respostas inválidas.", 400);
+      const [linha] = await db.sql<{ r: unknown }>`
+        select salvar_diagnostico(${s.leadId}::uuid, ${s.token}, ${JSON.stringify(respostas)}::jsonb) as r`;
+      return json(linha.r);
+    }
+
+    if (rota === "/api/contato") {
+      const s = sessao(corpo);
+      if (!s) return erro("Cadastro não encontrado. Recomece o diagnóstico.", 403);
+      await db.sql`select solicitar_contato(${s.leadId}::uuid, ${s.token})`;
+      return json({ ok: true });
+    }
+
+    return erro("Rota não encontrada.", 404);
+  } catch (e) {
+    return tratarErro(e);
+  }
+};
+
+export const config: Config = {
+  path: ["/api/config", "/api/cadastro", "/api/diagnostico", "/api/contato"],
+};

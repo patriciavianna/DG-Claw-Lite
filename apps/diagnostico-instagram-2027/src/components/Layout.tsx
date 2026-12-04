@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { bancoConfigurado } from "../lib/supabase";
+import { useServidor } from "../lib/servidor";
 import { navegar } from "../lib/rotas";
 import { Marca } from "./ui";
 
 export function AvisoDemonstracao() {
-  if (bancoConfigurado) return null;
+  const servidor = useServidor();
+  if (servidor !== false) return null;
   return (
     <div className="nao-imprimir bg-amber-100 px-4 py-2.5 text-center text-sm font-medium text-amber-950" role="status">
       <strong>Modo demonstração:</strong> o banco de dados ainda não foi configurado. Nenhum dado
