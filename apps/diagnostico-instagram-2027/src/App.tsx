@@ -10,7 +10,7 @@ const AdminApp = lazy(() => import("./admin/AdminApp"));
 
 // Links dos e-mails do Netlify Identity (convite, nova senha, confirmação)
 // chegam na raiz do site; levamos para o painel, que conclui o processo.
-if (/(invite|recovery|confirmation|email_change)_token=/.test(window.location.hash) && !window.location.pathname.startsWith("/admin")) {
+if (/(invite_token|recovery_token|confirmation_token|email_change_token|access_token|error_description)=/.test(window.location.hash) && !window.location.pathname.startsWith("/admin")) {
   window.history.replaceState({}, "", `/admin${window.location.hash}`);
 }
 
