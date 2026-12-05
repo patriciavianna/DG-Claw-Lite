@@ -149,7 +149,7 @@ não aparece. No site publicado esse aviso não aparece.
    cabeçalhos de segurança bloqueiam isso de propósito.
 
 4. **Contador da página de vendas:** o código da página de vendas fica em
-   `apps/pagina-vendas-mentoria/` (o site é publicado arrastando essa pasta, ou pelo deploy
+   `apps/pagina-vendas-mentoria/publico/` (o site é publicado arrastando essa pasta, ou pelo deploy
    do Netlify no projeto `divulgacaoemmaos`). No fim do `index.html` há um script pequeno que
    envia para `/api/evento` deste app: visita (1 por aba), clique em “Reservar vaga”
    (Kiwify), clique no WhatsApp e clique no link do diagnóstico. O botão da agência não é
