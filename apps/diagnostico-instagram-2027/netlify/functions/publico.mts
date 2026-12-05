@@ -61,6 +61,16 @@ export default async (req: Request) => {
       return json(linha.r);
     }
 
+    if (rota === "/api/evento") {
+      // Métrica anônima. O lead só é associado se o token do próprio cadastro conferir.
+      const s = sessao(corpo);
+      const origem = typeof corpo.origem === "object" && corpo.origem ? corpo.origem : {};
+      await db.sql`select registrar_evento(
+        ${texto(corpo.tipo, 30)}, ${texto(corpo.pagina, 30)},
+        ${s?.leadId ?? null}::uuid, ${s?.token ?? null}, ${JSON.stringify(origem)}::jsonb)`;
+      return new Response(null, { status: 204 });
+    }
+
     if (rota === "/api/contato") {
       const s = sessao(corpo);
       if (!s) return erro("Cadastro não encontrado. Recomece o diagnóstico.", 403);
@@ -75,5 +85,5 @@ export default async (req: Request) => {
 };
 
 export const config: Config = {
-  path: ["/api/config", "/api/cadastro", "/api/diagnostico", "/api/contato"],
+  path: ["/api/config", "/api/cadastro", "/api/diagnostico", "/api/contato", "/api/evento"],
 };

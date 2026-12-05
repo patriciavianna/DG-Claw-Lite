@@ -58,7 +58,11 @@ export default async (req: Request) => {
     // ---- Leads --------------------------------------------------------------
     if (recurso === "leads") {
       if (!id && m === "GET") {
-        const linhas = await db.sql`select * from vw_leads order by criado_em desc limit 50000`;
+        const linhas = await db.sql`
+          select v.*,
+            (select min(e.criado_em) from eventos e
+              where e.lead_id = v.id and e.tipo = 'clique_mentoria') as clicou_mentoria_em
+          from vw_leads v order by v.criado_em desc limit 50000`;
         return json(linhas);
       }
       if (!id || !UUID.test(id)) return erro("Lead inválido.", 400);
@@ -100,6 +104,13 @@ export default async (req: Request) => {
         console.log(`Lead ${id} excluído por ${eu.email}`);
         return json({ ok: true });
       }
+    }
+
+    // ---- Métricas do funil -------------------------------------------------
+    if (recurso === "metricas" && m === "GET") {
+      const dias = Number(new URL(req.url).searchParams.get("dias")) || 30;
+      const [linha] = await db.sql<{ r: unknown }>`select metricas_funil(${Math.min(Math.max(Math.trunc(dias), 1), 3650)}) as r`;
+      return json(linha.r);
     }
 
     // ---- Pessoas que podem atender (para escolher o responsável) ----------
