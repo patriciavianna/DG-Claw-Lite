@@ -48,6 +48,8 @@ export interface Pergunta<Id extends ChaveResposta = PerguntaId> extends ItemQue
   recomendacaoZero: string;
   /** Recomendação específica para resposta de 1 ponto. */
   recomendacaoUm: string;
+  /** Passo a passo prático (plano de ação no fim do resultado). */
+  passos: string[];
 }
 
 export const PERGUNTAS: Pergunta[] = [
@@ -68,6 +70,7 @@ export const PERGUNTAS: Pergunta[] = [
       "Deixe claro, logo no início do perfil, o que você vende e qual problema resolve. Use a bio, um post fixado e os destaques para apresentar sua oferta principal.",
     recomendacaoUm:
       "Revise como sua oferta aparece: confira se a bio e os primeiros posts dizem, em linguagem simples, o que você vende e qual é o seu nicho.",
+    passos: ["Escreva em uma frase: “Eu ajudo [seu nicho] a [resultado] com [seu produto ou serviço]”.", "Coloque essa frase na bio e no primeiro post fixado.", "Peça para alguém que não conhece o seu negócio olhar o perfil por 10 segundos e dizer o que você vende. Se a pessoa não souber, ajuste."],
   },
   {
     id: "bio",
@@ -86,6 +89,7 @@ export const PERGUNTAS: Pergunta[] = [
       "Reescreva sua bio para deixar claro o seu nicho, o serviço oferecido e como solicitar mais informações.",
     recomendacaoUm:
       "Complete o que falta na bio: o seu nicho, o seu diferencial e uma chamada clara para o contato, com link funcionando.",
+    passos: ["Primeira linha: o que você faz e qual é o seu nicho.", "Segunda linha: o seu diferencial ou a região onde você atende.", "Terceira linha: uma chamada para ação (ex.: “Peça seu orçamento 👇”) e o link funcionando, para o WhatsApp ou a sua página."],
   },
   {
     id: "destaques",
@@ -104,6 +108,7 @@ export const PERGUNTAS: Pergunta[] = [
       "Crie destaques que respondam às dúvidas mais comuns (serviços, como funciona, depoimentos, como comprar) e fixe posts que apresentem o seu negócio.",
     recomendacaoUm:
       "Atualize os destaques que já existem, complete as informações que faltam e fixe os posts que melhor apresentam a sua oferta.",
+    passos: ["Crie de 4 a 6 destaques: Quem sou, Serviços ou Produtos, Como funciona, Depoimentos, Dúvidas e Contato.", "Use capas simples, com as cores da sua marca, e nomes curtos.", "Fixe 3 posts: um de apresentação, um do seu principal serviço e um depoimento ou resultado."],
   },
   {
     id: "conteudo",
@@ -122,6 +127,7 @@ export const PERGUNTAS: Pergunta[] = [
       "Comece a planejar as postagens com objetivos definidos, como atrair novas pessoas, gerar confiança e convidar para o contato. Um calendário simples já ajuda.",
     recomendacaoUm:
       "Reduza o improviso: defina o objetivo de cada postagem antes de criá-la e organize um calendário semanal.",
+    passos: ["Defina 3 objetivos para os posts: atrair novas pessoas, gerar confiança e convidar para o contato.", "Monte um calendário semanal simples, com pelo menos um post de cada objetivo.", "Antes de publicar, pergunte: “qual é o objetivo deste post?”. Se não souber responder, ajuste."],
   },
   {
     id: "confianca",
@@ -140,6 +146,7 @@ export const PERGUNTAS: Pergunta[] = [
       "Mostre o seu trabalho: bastidores, processos, depoimentos autorizados de clientes e quem está por trás do negócio.",
     recomendacaoUm:
       "Reforce os sinais de confiança que você já tem: organize depoimentos, mostre como trabalha e deixe visíveis informações como região de atendimento e formas de contato.",
+    passos: ["Peça autorização a 3 clientes satisfeitos e publique os depoimentos (print ou vídeo).", "Mostre os bastidores: como você faz, os materiais, a rotina e o cuidado com o cliente.", "Apareça: grave um vídeo curto se apresentando, para o cliente saber quem está por trás do negócio."],
   },
   {
     id: "conversao",
@@ -158,6 +165,7 @@ export const PERGUNTAS: Pergunta[] = [
       "Defina uma ação principal para o visitante e verifique se o link de contato, agendamento ou compra funciona corretamente.",
     recomendacaoUm:
       "Simplifique o caminho de contato: teste o link da bio, deixe uma mensagem inicial pronta no WhatsApp e indique o próximo passo nas legendas.",
+    passos: ["Escolha uma ação principal para o visitante: chamar no WhatsApp, agendar ou comprar.", "Coloque no link da bio o caminho para essa ação, com uma mensagem inicial pronta no WhatsApp.", "Teste tudo pelo celular de outra pessoa e repita o teste uma vez por mês."],
   },
   {
     id: "ia",
@@ -176,6 +184,7 @@ export const PERGUNTAS: Pergunta[] = [
       "Comece com um planejamento simples e use a inteligência artificial como apoio para ideias e rascunhos, sempre com revisão humana antes de publicar.",
     recomendacaoUm:
       "Transforme o uso das ferramentas em método: defina objetivos, crie modelos de pedido para a IA e revise cada conteúdo antes de publicar.",
+    passos: ["Separe 30 minutos por semana para planejar os posts da semana seguinte.", "Use a inteligência artificial para gerar ideias e rascunhos de legenda, contando qual é o seu nicho e quem é o seu cliente.", "Revise sempre: ajuste ao seu jeito de falar e confira as informações antes de publicar."],
   },
 ];
 
@@ -286,6 +295,7 @@ export const PERGUNTAS_TRAFEGO: Pergunta<TrafegoId>[] = [
       "Antes do primeiro anúncio, organize o perfil e defina um objetivo simples, como receber mensagens no WhatsApp. Comece com um valor pequeno e um período de teste definido.",
     recomendacaoUm:
       "Troque o botão “Impulsionar” por campanhas com objetivo definido (mensagens, visitas ao perfil ou vendas), para que o anúncio chegue às pessoas certas.",
+    passos: ["Em vez de só impulsionar, escolha um objetivo: mais mensagens ou mais visitas ao perfil.", "Anuncie um post que já foi bem sem anúncio (mais comentários, salvamentos ou mensagens).", "Faça um teste de 5 a 7 dias com um valor pequeno e anote o que aconteceu."],
   },
   {
     id: "publico",
@@ -304,6 +314,7 @@ export const PERGUNTAS_TRAFEGO: Pergunta<TrafegoId>[] = [
       "Descreva quem é o seu cliente: região, faixa de idade, interesses e o problema que você resolve. Essa descrição é a base para configurar o público do anúncio.",
     recomendacaoUm:
       "Em vez de aceitar o público sugerido, configure região, idade e interesses de acordo com o seu cliente ideal e compare os resultados.",
+    passos: ["Defina a região onde você atende ou vende.", "Escolha a faixa de idade e de 3 a 5 interesses ligados ao seu nicho.", "Teste dois públicos diferentes e mantenha o que trouxer mais conversas."],
   },
   {
     id: "medicao",
@@ -322,6 +333,7 @@ export const PERGUNTAS_TRAFEGO: Pergunta<TrafegoId>[] = [
       "Antes de investir, defina como vai medir o resultado: quantas mensagens, pedidos ou vendas vieram do anúncio. Pergunte também ao cliente como ele conheceu você.",
     recomendacaoUm:
       "Curtidas e alcance não mostram se o anúncio deu retorno. Acompanhe também as mensagens recebidas, os pedidos e as vendas, e compare com o valor investido.",
+    passos: ["Antes de anunciar, anote quantas mensagens e vendas você recebe por semana.", "Durante o anúncio, conte as mensagens e pergunte a cada cliente: “como você me conheceu?”.", "Divida o valor investido pelo número de mensagens: esse é o seu custo por contato. Compare de uma campanha para outra."],
   },
   {
     id: "orcamento",
@@ -340,6 +352,7 @@ export const PERGUNTAS_TRAFEGO: Pergunta<TrafegoId>[] = [
       "Defina um valor mensal que caiba no seu caixa e um objetivo para ele. Investir com regularidade, mesmo pouco, ensina mais do que investir muito de vez em quando.",
     recomendacaoUm:
       "Transforme o investimento esporádico em um valor mensal fixo, com objetivo e prazo para avaliar se valeu a pena.",
+    passos: ["Defina um valor mensal que não comprometa o seu caixa, mesmo que seja pequeno.", "Divida o valor em campanhas de 1 a 2 semanas, cada uma com um objetivo.", "No fim do mês, compare o investimento com as mensagens e vendas, e decida se aumenta, mantém ou ajusta."],
   },
 ];
 

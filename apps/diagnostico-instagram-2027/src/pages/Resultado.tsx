@@ -5,6 +5,7 @@ import {
   Download,
   ListChecks,
   Megaphone,
+  Rocket,
   RotateCcw,
   Share2,
   Star,
@@ -87,6 +88,50 @@ function Checklist({ itens }: { itens: string[] }) {
         );
       })}
     </ul>
+  );
+}
+
+function PlanoDeAcao({ grupos }: { grupos: { frente: string; itens: { id: string; titulo: string; passos: string[] }[] }[] }) {
+  const comItens = grupos.filter((g) => g.itens.length);
+  if (!comItens.length) return null;
+  let n = 0;
+  return (
+    <Cartao className="animate-surgir">
+      <h2 className="flex items-center gap-2 text-xl font-bold">
+        <Rocket className="size-5" aria-hidden /> Seu plano de ação: passo a passo
+      </h2>
+      <p className="mt-1 text-sm text-cinza-texto">
+        O que fazer, na prática, para melhorar cada prioridade. Comece pelo primeiro item e faça um
+        de cada vez.
+      </p>
+      {comItens.map((g) => (
+        <div key={g.frente} className="mt-5">
+          <p className="text-xs font-bold uppercase tracking-wider text-cinza-texto">{g.frente}</p>
+          <div className="mt-2 space-y-3">
+            {g.itens.map((item) => {
+              n++;
+              return (
+                <div key={item.id} className="rounded-2xl border border-cinza-borda p-4">
+                  <h3 className="font-bold">
+                    {n}. {item.titulo}
+                  </h3>
+                  <ol className="mt-2 space-y-1.5">
+                    {item.passos.map((passo, i) => (
+                      <li key={i} className="flex gap-2.5 text-[0.95rem] leading-relaxed">
+                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-amarelo text-xs font-bold" aria-hidden>
+                          {i + 1}
+                        </span>
+                        <span>{passo}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </Cartao>
   );
 }
 
@@ -275,6 +320,19 @@ export function Resultado({
           </div>
         </Cartao>
       </div>
+
+      <PlanoDeAcao
+        grupos={[
+          {
+            frente: "Organização do perfil",
+            itens: r.prioridades.map((p) => ({ id: p.pergunta.id, titulo: p.pergunta.titulo, passos: p.pergunta.passos })),
+          },
+          {
+            frente: "Tráfego pago",
+            itens: (t?.prioridades ?? []).map((p) => ({ id: p.pergunta.id, titulo: p.pergunta.titulo, passos: p.pergunta.passos })),
+          },
+        ]}
+      />
 
       <p className="rounded-2xl border border-cinza-borda bg-branco px-4 py-3 text-xs leading-relaxed text-cinza-texto">
         {AVISO_DIAGNOSTICO}

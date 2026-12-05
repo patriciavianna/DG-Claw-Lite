@@ -167,3 +167,12 @@ describe("CSV", () => {
     expect(celulaCsv('a;"b"')).toBe('"a;""b"""');
   });
 });
+
+describe("plano de ação", () => {
+  it("toda pergunta pontuada tem 3 passos práticos", () => {
+    for (const p of [...PERGUNTAS, ...PERGUNTAS_TRAFEGO]) {
+      expect(p.passos).toHaveLength(3);
+      for (const passo of p.passos) expect(passo.length).toBeGreaterThan(20);
+    }
+  });
+});
