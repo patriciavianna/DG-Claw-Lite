@@ -46,14 +46,14 @@ describe("pontuação e categorias", () => {
     expect(todosZero.prioridades.map((p) => p.pergunta.id)).toEqual(["conversao", "oferta", "bio"]);
   });
 
-  it("usa a recomendação do prompt para bio e conversão com 0 ponto", () => {
+  it("usa a recomendação para bio e conversão com 0 ponto", () => {
     const res = calcularResultado(r("2020200"));
     const textos = Object.fromEntries(res.prioridades.map((p) => [p.pergunta.id, p.recomendacao]));
     expect(textos.conversao).toBe(
       "Defina uma ação principal para o visitante e verifique se o link de contato, agendamento ou compra funciona corretamente.",
     );
     expect(textos.bio).toBe(
-      "Reescreva sua bio para explicar o serviço oferecido, o público atendido e como solicitar mais informações.",
+      "Reescreva sua bio para deixar claro o seu nicho, o serviço oferecido e como solicitar mais informações.",
     );
   });
 

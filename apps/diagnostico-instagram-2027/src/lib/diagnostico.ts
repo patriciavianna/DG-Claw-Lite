@@ -67,25 +67,25 @@ export const PERGUNTAS: Pergunta[] = [
     recomendacaoZero:
       "Deixe claro, logo no início do perfil, o que você vende e qual problema resolve. Use a bio, um post fixado e os destaques para apresentar sua oferta principal.",
     recomendacaoUm:
-      "Revise como sua oferta aparece: confira se a bio e os primeiros posts dizem, em linguagem simples, o que você vende e para quem.",
+      "Revise como sua oferta aparece: confira se a bio e os primeiros posts dizem, em linguagem simples, o que você vende e qual é o seu nicho.",
   },
   {
     id: "bio",
     numero: 2,
     frente: "perfil",
     titulo: "Bio estratégica",
-    enunciado: "Sua bio explica para quem você trabalha e como entrar em contato?",
+    enunciado: "Sua bio deixa claro qual é o seu nicho e como entrar em contato?",
     opcoes: [
       { letra: "A", texto: "Sim, todas essas informações estão claras.", valor: 2 },
       { letra: "B", texto: "Algumas informações precisam melhorar.", valor: 1 },
       { letra: "C", texto: "Não, minha bio está incompleta.", valor: 0 },
     ],
     checklist: "Revisar a bio",
-    pontoForte: "Sua bio informa o público atendido e a forma de contato.",
+    pontoForte: "Sua bio deixa claro o seu nicho e a forma de contato.",
     recomendacaoZero:
-      "Reescreva sua bio para explicar o serviço oferecido, o público atendido e como solicitar mais informações.",
+      "Reescreva sua bio para deixar claro o seu nicho, o serviço oferecido e como solicitar mais informações.",
     recomendacaoUm:
-      "Complete o que falta na bio: público atendido, diferencial e uma chamada clara para o contato, com link funcionando.",
+      "Complete o que falta na bio: o seu nicho, o seu diferencial e uma chamada clara para o contato, com link funcionando.",
   },
   {
     id: "destaques",

@@ -200,7 +200,7 @@ export function LeadDetalhe({
             </Linha>
             <Linha rotulo="E-mail">{lead.email ?? "não informado"}</Linha>
             <Linha rotulo="Negócio">{lead.negocio ?? "—"}</Linha>
-            <Linha rotulo="Segmento">{lead.segmento ?? "—"}</Linha>
+            <Linha rotulo="Nicho">{lead.segmento ?? "—"}</Linha>
             <Linha rotulo="Status">{rotuloStatus(lead.status)}</Linha>
             <Linha rotulo="Pediu conversa">{lead.contato_solicitado_em ? dataHora(lead.contato_solicitado_em) : "não"}</Linha>
           </dl>

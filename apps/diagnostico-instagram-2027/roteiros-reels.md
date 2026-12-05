@@ -25,7 +25,7 @@ do seu perfil feita por nós”: são as respostas da própria pessoa.
 | Tempo | Cena | Fala | Texto na tela |
 |---|---|---|---|
 | 0–3s | Close, olhando para a câmera, celular na mão mostrando um perfil qualquer (borrado) | “Se alguém entrar no seu Instagram agora, vai entender o que você vende?” | **Seu perfil explica o que você vende?** |
-| 3–10s | Você rolando a tela de um perfil (seu ou de exemplo autorizado), apontando bio e destaques | “Muita gente posta todo dia, mas a bio não diz para quem trabalha, os destaques não respondem as dúvidas e o cliente não acha onde chamar.” | Bio · Destaques · Contato |
+| 3–10s | Você rolando a tela de um perfil (seu ou de exemplo autorizado), apontando bio e destaques | “Muita gente posta todo dia, mas a bio não deixa claro qual é o nicho, os destaques não respondem as dúvidas e o cliente não acha onde chamar.” | Bio · Destaques · Contato |
 | 10–18s | Volta ao rosto, tom de conversa | “Aí a pessoa pensa em impulsionar post… e paga para levar visitantes a um perfil que ainda não está pronto para receber.” | **Antes de anunciar, organize a casa** |
 | 18–28s | Gravação de tela do diagnóstico (página inicial e uma pergunta) | “Por isso eu e a Patrícia Penha criamos o Diagnóstico Instagram 2027. São perguntas rápidas sobre o seu perfil e sobre anúncios, e no final você recebe a sua nota e as suas prioridades.” | Diagnóstico gratuito · poucos minutos |
 | 28–35s | Tela do resultado (as duas notas e “Seu próximo passo”) | “Você sai sabendo exatamente por onde começar, com checklist e tudo.” | Nota do perfil + nota do tráfego + checklist |

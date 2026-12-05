@@ -158,7 +158,7 @@ export function Cadastro({
             />
             <Campo
               id="cad-segmento"
-              rotulo="Segmento"
+              rotulo="Seu nicho"
               marcador="opcional"
               placeholder="Ex.: estética, confeitaria"
               value={dados.segmento}

@@ -262,7 +262,7 @@ export function Leads({ admin }: { admin: Admin }) {
 
   const exportar = () => {
     const cab = [
-      "id", "cadastro", "nome", "whatsapp", "email", "instagram", "negocio", "segmento",
+      "id", "cadastro", "nome", "whatsapp", "email", "instagram", "negocio", "nicho",
       "status", "diagnostico_concluido_em", "pontos", "percentual", "categoria", "prioridades",
       "pontos_trafego", "percentual_trafego", "categoria_trafego", "prioridades_trafego", "quer_aprender_trafego",
       "frente_prioritaria",
