@@ -102,7 +102,7 @@
         {"@type": "Question", "name": "Como funcionam os encontros?", "acceptedAnswer": {"@type": "Answer", "text": "São quatro encontros ao vivo, online e em grupo. As aulas acontecem às terças-feiras, das 19h30 às 21h30 (horário de Brasília): 26/01, 02/02, 16/02 e 23/02/2027. Não há aula na semana de Carnaval, de 8 a 14 de fevereiro. O link de acesso é enviado depois da inscrição."}},
         {"@type": "Question", "name": "As aulas ficam gravadas?", "acceptedAnswer": {"@type": "Answer", "text": "Sim. Todas as aulas ficam gravadas. Se não puder participar ao vivo ou quiser rever algum ponto, você assiste depois."}},
         {"@type": "Question", "name": "Tenho apoio depois das aulas?", "acceptedAnswer": {"@type": "Answer", "text": "Sim. Você participa de um grupo de suporte por 3 meses e tem acompanhamento por 4 meses, para tirar dúvidas enquanto coloca o plano em prática."}},
-        {"@type": "Question", "name": "Quanto custa a mentoria Divulgação em Mãos?", "acceptedAnswer": {"@type": "Answer", "text": "No valor de Black Friday, válido para inscrições fechadas até 11 de dezembro de 2026, o investimento é de R$ 400 à vista por participante ou 12x de R$ 41,37 no cartão (total de R$ 496,44), para os quatro encontros ao vivo."}}
+        {"@type": "Question", "name": "Quanto custa a mentoria Divulgação em Mãos?", "acceptedAnswer": {"@type": "Answer", "text": "No valor de Black Friday, válido para inscrições fechadas até 11 de dezembro de 2026, o investimento é de R$ 400 à vista por participante ou 12x de R$ 41,37 no cartão (total de R$ 496,44). Depois o valor sobe: R$ 497 de 12/12/2026 a 10/01/2027 e R$ 597 a partir de 11/01/2027."}}
       ]
     }
   ]
@@ -282,6 +282,11 @@ p{margin:0}
 .parcelas small{display:block;font-size:.85rem;color:var(--muted);margin-top:4px}
 .prazo{font-size:.95rem;color:var(--muted)}
 .prazo strong{color:var(--ink)}
+.lotes{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:6px;font-size:.95rem}
+.lotes li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;color:var(--muted)}
+.lotes li.atual{border:2px solid var(--ink);background:var(--yellow-soft);color:var(--ink);font-weight:600}
+.lotes li.atual span::after{content:" · valor atual";font-weight:600}
+.lotes li.passou{text-decoration:line-through;opacity:.6}
 .includes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;text-align:left;width:100%}
 .includes li{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:10px}
 .includes li::before{content:"";flex:none;width:11px;height:11px;margin-top:.45em;border-radius:50%;background:var(--yellow);border:2px solid var(--ink)}
@@ -347,7 +352,7 @@ footer .wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
       <div><dt>Datas</dt><dd>Terças: 26/01, 02/02, 16/02 e 23/02/2027</dd></div>
       <div><dt>Gravações</dt><dd>As aulas ficam gravadas: perdeu ou quer rever, assiste depois</dd></div>
       <div><dt>Suporte</dt><dd>Grupo de suporte por 3 meses e acompanhamento por 4 meses</dd></div>
-      <div><dt>Investimento</dt><dd>Black Friday até 11/12: R$ 400 à vista ou 12x de R$ 41,37</dd></div>
+      <div><dt>Investimento</dt><dd id="resumo-preco">Black Friday até 11/12: R$ 400 à vista ou 12x de R$ 41,37. Depois sobe para R$ 497</dd></div>
       <div><dt>Para quem</dt><dd>MEIs, autônomos e pequenos empresários</dd></div>
       <div><dt>Você aprende</dt><dd>Plano de divulgação, conteúdo com IA e primeiro anúncio</dd></div>
     </dl>
@@ -504,10 +509,15 @@ footer .wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
     <p class="eyebrow" style="text-align:center">Investimento</p>
     <h2 style="text-align:center">Garanta sua vaga na primeira turma</h2>
     <div class="offer">
-      <span class="bf">Black Friday · até 11/12/2026</span>
-      <div class="price">R$ 400 <small>à vista</small></div>
-      <p class="parcelas">ou <strong>12x de R$ 41,37</strong> no cartão<small>Total parcelado: R$ 496,44, por participante</small></p>
-      <p class="prazo">Valor de Black Friday para inscrições fechadas até <strong>11 de dezembro de 2026</strong>.</p>
+      <span class="bf" id="oferta-selo">Black Friday · até 11/12/2026</span>
+      <div class="price" id="oferta-preco">R$ 400 <small>à vista</small></div>
+      <p class="parcelas" id="oferta-parcelas">ou <strong>12x de R$ 41,37</strong> no cartão<small>Total parcelado: R$ 496,44, por participante</small></p>
+      <p class="prazo" id="oferta-prazo">Valor de Black Friday para inscrições fechadas até <strong>11 de dezembro de 2026</strong>.</p>
+      <ol class="lotes" aria-label="Como o valor sobe">
+        <li data-ate="2026-12-11"><span>Até 11/12/2026</span><strong>R$ 400</strong></li>
+        <li data-ate="2027-01-10"><span>12/12/2026 a 10/01/2027</span><strong>R$ 497</strong></li>
+        <li data-ate="9999-12-31"><span>A partir de 11/01/2027</span><strong>R$ 597</strong></li>
+      </ol>
       <ul class="includes">
         <li>4 encontros ao vivo, em grupo, de 2h cada</li>
         <li>Aulas gravadas para assistir de novo quando quiser</li>
@@ -535,7 +545,7 @@ footer .wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
       <details><summary>Como funcionam os encontros?</summary><p>São quatro encontros ao vivo, online e em grupo. As aulas acontecem às terças-feiras, das 19h30 às 21h30 (horário de Brasília): 26/01, 02/02, 16/02 e 23/02/2027. Não há aula na semana de Carnaval, de 8 a 14 de fevereiro. O link de acesso é enviado depois da inscrição.</p></details>
       <details><summary>As aulas ficam gravadas?</summary><p>Sim. Todas as aulas ficam gravadas. Se não puder participar ao vivo ou quiser rever algum ponto, você assiste depois.</p></details>
       <details><summary>Tenho apoio depois das aulas?</summary><p>Sim. Você participa de um grupo de suporte por 3 meses e tem acompanhamento por 4 meses, para tirar dúvidas enquanto coloca o plano em prática.</p></details>
-      <details><summary>Quanto custa a mentoria Divulgação em Mãos?</summary><p>No valor de Black Friday, válido para inscrições fechadas até 11 de dezembro de 2026, o investimento é de R$ 400 à vista por participante ou 12x de R$ 41,37 no cartão (total de R$ 496,44), para os quatro encontros ao vivo.</p></details>
+      <details><summary>Quanto custa a mentoria Divulgação em Mãos?</summary><p>No valor de Black Friday, válido para inscrições fechadas até 11 de dezembro de 2026, o investimento é de R$ 400 à vista por participante ou 12x de R$ 41,37 no cartão (total de R$ 496,44). Depois o valor sobe: R$ 497 de 12/12/2026 a 10/01/2027 e R$ 597 a partir de 11/01/2027.</p></details>
     </div>
 <div class="cta-row"><a class="btn" href="https://wa.me/5521988347446?text=Ol%C3%A1!%20Quero%20reservar%20minha%20vaga%20na%20primeira%20turma%20da%20mentoria%20Divulga%C3%A7%C3%A3o%20em%20M%C3%A3os." target="_blank" rel="noopener">Tirar minhas dúvidas no WhatsApp</a></div>
   </div>
@@ -580,6 +590,35 @@ footer .wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
     <p>Divulgação em Mãos · Mentoria de marketing digital com Patrícia Vianna &amp; Patrícia Penha</p>
   </div>
 </footer>
+<script>
+/* Lote atual pelo horário de Brasília: a página muda o preço sozinha na virada. */
+(function () {
+  var hoje;
+  try { hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()); }
+  catch (e) { hoje = new Date().toISOString().slice(0, 10); }
+  var lotes = [
+    { ate: "2026-12-11" },
+    { ate: "2027-01-10", preco: "R$ 497", selo: "2º lote · até 10/01/2027",
+      prazo: "Valor do 2º lote até <strong>10 de janeiro de 2027</strong>. Depois, R$ 597.",
+      resumo: "2º lote até 10/01: R$ 497 à vista ou em até 12x no cartão. Depois sobe para R$ 597" },
+    { ate: "9999-12-31", preco: "R$ 597", selo: "Último lote",
+      prazo: "Valor do último lote, até o início da turma em <strong>26 de janeiro de 2027</strong>.",
+      resumo: "R$ 597 à vista ou em até 12x no cartão" }
+  ];
+  var i = 0;
+  while (i < lotes.length - 1 && hoje > lotes[i].ate) i++;
+  var itens = document.querySelectorAll(".lotes li");
+  for (var k = 0; k < itens.length; k++) itens[k].className = k < i ? "passou" : (k === i ? "atual" : "");
+  var l = lotes[i];
+  if (!l.preco) return; // Black Friday: o texto do HTML já está certo
+  function poe(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+  poe("oferta-selo", l.selo);
+  poe("oferta-preco", l.preco + " <small>à vista</small>");
+  poe("oferta-parcelas", "ou em até <strong>12x no cartão</strong><small>Valor das parcelas na página de pagamento, por participante</small>");
+  poe("oferta-prazo", l.prazo);
+  poe("resumo-preco", l.resumo);
+})();
+</script>
 <script>
 /* Métrica anônima para o painel do diagnóstico: conta visitas e cliques nos botões.
    Não guarda nome, telefone, IP nem cookie. */
