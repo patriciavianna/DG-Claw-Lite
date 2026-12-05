@@ -142,6 +142,34 @@ begin
   if aplicar_retencao() <> 0 then raise exception 'retenção apagou recente'; end if;
 end $$;
 
+-- 5b. Métricas: eventos anônimos, lead só com o token certo, vendas nunca identifica
+do $$
+declare v jsonb; m jsonb;
+begin
+  select valor into v from ctx where chave = 'lead';
+  perform registrar_evento('visita', 'inicio', null, null, '{"utm_source":"instagram","utm_content":"patricia_vianna"}');
+  perform registrar_evento('clique_mentoria', 'resultado', (v->>'id')::uuid, v->>'token', '{}');
+  perform registrar_evento('clique_mentoria', 'resultado', (v->>'id')::uuid, 'token-falso', '{}');
+  perform registrar_evento('visita', 'vendas', null, null, '{"utm_source":"diagnostico"}');
+  perform registrar_evento('clique_compra', 'vendas', (v->>'id')::uuid, v->>'token', '{"utm_source":"diagnostico"}');
+  if (select count(*) from eventos where lead_id = (v->>'id')::uuid) <> 1 then
+    raise exception 'clique associado sem token válido, ou evento de vendas identificado';
+  end if;
+  begin perform registrar_evento('clique_compra', 'resultado', null, null, '{}');
+    raise exception 'clique de compra fora da página de vendas aceito'; exception when invalid_parameter_value then null; end;
+  begin perform registrar_evento('clique_mentoria', 'vendas', null, null, '{}');
+    raise exception 'evento inválido na página de vendas aceito'; exception when invalid_parameter_value then null; end;
+  m := metricas_funil(30);
+  if (m->>'visitas')::int <> 1 or (m->>'cliques_mentoria')::int <> 2 or (m->>'leads_clicaram')::int <> 1
+     or (m->>'vendas_visitas')::int <> 1 or (m->>'vendas_compra')::int <> 1 then
+    raise exception 'funil errado: %', m;
+  end if;
+  if not exists (select 1 from jsonb_array_elements(m->'por_origem') o
+                 where o->>'origem' = 'diagnostico' and (o->>'vendas_compra')::int = 1) then
+    raise exception 'origem da página de vendas não agrupada: %', m->'por_origem';
+  end if;
+end $$;
+
 -- 6. Retenção
 update leads set criado_em = now() - interval '25 months';
 do $$

@@ -148,7 +148,16 @@ não aparece. No site publicado esse aviso não aparece.
    `diagnostico.seudominio.com.br`. Evite colocar o app dentro de um `iframe`: os
    cabeçalhos de segurança bloqueiam isso de propósito.
 
-4. **Anúncios:** o app **não** tem Pixel da Meta, Google Analytics nem outro rastreador.
+4. **Contador da página de vendas:** o código da página de vendas fica em
+   `apps/pagina-vendas-mentoria/` (o site é publicado arrastando essa pasta, ou pelo deploy
+   do Netlify no projeto `divulgacaoemmaos`). No fim do `index.html` há um script pequeno que
+   envia para `/api/evento` deste app: visita (1 por aba), clique em “Reservar vaga”
+   (Kiwify), clique no WhatsApp e clique no link do diagnóstico. O botão da agência não é
+   contado. O servidor só aceita esse domínio exato (`SITE_VENDAS` em
+   `netlify/functions/publico.mts`) e só eventos da página “vendas”. Se trocar o domínio da
+   página de vendas, atualize `SITE_VENDAS` e publique de novo.
+
+5. **Anúncios:** o app **não** tem Pixel da Meta, Google Analytics nem outro rastreador.
    Ativar algum exige banner de consentimento de cookies e atualização do aviso de
    privacidade.
 
@@ -170,6 +179,15 @@ não aparece. No site publicado esse aviso não aparece.
   indicador “Retornos para hoje”.
 - **Resultados por origem:** quadro com cadastros, diagnósticos, qualificados e matrículas
   por origem e utm_content (ex.: qual Reels trouxe mais).
+- **Métricas** (aba visível para todos os níveis), em 7, 30 ou 90 dias:
+  - *Página de vendas:* visitas, cliques em “Reservar vaga”, no WhatsApp e no diagnóstico,
+    com a taxa sobre as visitas. As compras em si ficam no painel da Kiwify.
+  - *Diagnóstico:* visitas → cadastros → diagnósticos → cliques em “Conhecer a mentoria” →
+    pedidos de conversa → matrículas.
+  - Tabela por origem (utm_source/utm_content) e gráfico dia a dia. Quem chega à página de
+    vendas pelo botão do resultado aparece com origem `diagnostico`.
+  - Os eventos são anônimos (sem IP nem cookie). O clique só aparece na ficha do lead
+    (“Clicou na mentoria”) quando é feito na página do próprio resultado.
 - **Status:** novo → contatado → interessado → reunião solicitada → matriculado. O pedido
   de conversa muda o status sozinho. Cada mudança fica no histórico, com data e autora.
 - **Recadastros:** o mesmo WhatsApp cadastrado de novo fica ligado ao primeiro;

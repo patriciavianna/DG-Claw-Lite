@@ -57,6 +57,7 @@ export function BotaoLink({
   icone,
   children,
   className = "",
+  onClick,
 }: {
   href: string;
   variante?: Variante;
@@ -64,10 +65,12 @@ export function BotaoLink({
   icone?: ReactNode;
   children: ReactNode;
   className?: string;
+  onClick?: () => void;
 }) {
   return (
     <a
       href={href}
+      onClick={onClick}
       target="_blank"
       rel="noopener noreferrer"
       className={`inline-flex items-center justify-center gap-2 rounded-2xl text-center font-semibold tracking-wide transition-all duration-200 active:scale-[0.98] ${

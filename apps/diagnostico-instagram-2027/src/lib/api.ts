@@ -4,7 +4,7 @@ import { montarWhatsapp, normalizarInstagram, type DadosCadastro } from "./valid
 import { lerOrigem } from "./utm";
 import type { Interesse, RespostasPerfil, RespostasTrafego } from "./diagnostico";
 
-export const VERSAO_AVISO = "v1-2026-12";
+export const VERSAO_AVISO = "v2-2026-12";
 
 export interface Sessao {
   leadId: string;
@@ -45,4 +45,39 @@ export async function salvarDiagnostico(
 export async function solicitarContato(s: Sessao): Promise<void> {
   if (s.demo) return;
   await chamarApi("/api/contato", { corpo: { leadId: s.leadId, token: s.token } });
+}
+
+export type PaginaEvento = "inicio" | "resultado" | "compartilhado";
+
+/**
+ * Métrica anônima (visita ou clique em "QUERO CONHECER A MENTORIA").
+ * Nunca atrapalha a pessoa: falhas são ignoradas, e no modo demonstração nada é enviado.
+ * A visita conta uma vez por aba do navegador.
+ */
+export function registrarEvento(tipo: "visita" | "clique_mentoria", pagina: PaginaEvento, s?: Sessao | null): void {
+  try {
+    if (tipo === "visita") {
+      const chave = `dim-visita-${pagina}`;
+      if (sessionStorage.getItem(chave)) return;
+      sessionStorage.setItem(chave, "1");
+    }
+  } catch {
+    /* sem storage: conta mesmo assim */
+  }
+  void servidorDisponivel().then((ok) => {
+    if (!ok || s?.demo) return;
+    const origem = lerOrigem();
+    fetch("/api/evento", {
+      method: "POST",
+      keepalive: true, // o clique abre outra aba: o pedido termina mesmo assim
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tipo,
+        pagina,
+        leadId: s?.leadId,
+        token: s?.token,
+        origem: { utm_source: origem.utm_source, utm_content: origem.utm_content ?? origem.utm_campaign },
+      }),
+    }).catch(() => {});
+  });
 }

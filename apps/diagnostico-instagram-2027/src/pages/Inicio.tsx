@@ -1,11 +1,14 @@
 import { ArrowRight, Clock, Gift, Sparkles } from "lucide-react";
+import { useEffect } from "react";
 import { Botao } from "../components/ui";
+import { registrarEvento } from "../lib/api";
 
 export function Inicio({ aoComecar, temProgresso, aoContinuar }: {
   aoComecar: () => void;
   temProgresso: boolean;
   aoContinuar: () => void;
 }) {
+  useEffect(() => registrarEvento("visita", "inicio"), []);
   return (
     <section className="animate-surgir py-6 sm:py-12" aria-labelledby="titulo-inicio">
       <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-amarelo px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-preto">
@@ -22,7 +25,7 @@ export function Inicio({ aoComecar, temProgresso, aoContinuar }: {
         na comunicação do seu perfil.
       </p>
       <p className="mt-4 text-base leading-relaxed text-neutral-400">
-        Responda a sete perguntas e receba um diagnóstico inicial gratuito com recomendações
+        Responda a perguntas rápidas sobre o seu perfil e sobre anúncios e receba um diagnóstico inicial gratuito com recomendações
         práticas para o seu negócio.
       </p>
 

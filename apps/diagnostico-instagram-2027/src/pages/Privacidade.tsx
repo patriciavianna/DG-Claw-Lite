@@ -26,9 +26,14 @@ export function Privacidade() {
         <h2>Quais dados coletamos</h2>
         <ul>
           <li>Nome completo, telefone com WhatsApp e @ do Instagram profissional.</li>
-          <li>E-mail, nome do negócio e segmento, se você informar.</li>
-          <li>Suas respostas às sete perguntas, a pontuação e as recomendações geradas.</li>
+          <li>E-mail, nome do negócio e nicho, se você informar.</li>
+          <li>Suas respostas sobre o perfil e sobre tráfego pago, as pontuações e as recomendações geradas.</li>
           <li>Origem da visita (parâmetros de campanha como utm_source) e data e hora do cadastro.</li>
+          <li>
+            Contagem de visitas e de cliques no botão da mentoria, com a origem da campanha. Essa
+            contagem não guarda IP nem cookie; o clique só fica ligado ao seu cadastro se você o fizer
+            na página do seu próprio resultado.
+          </li>
           <li>Seu registro de ciência deste aviso e, se você der, a autorização para mensagens.</li>
         </ul>
         <p>Não pedimos CPF, endereço, documentos nem dados bancários.</p>

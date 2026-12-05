@@ -182,6 +182,24 @@ await caso("escrita no painel vinda de outro site é bloqueada", async () => {
 
 // ---------------- Principal via ADMIN_PRINCIPAIS ----------------
 logar("dona@exemplo.com", []);
+await caso("eventos: diagnóstico, página de vendas (com CORS) e bloqueios", async () => {
+  const vendas = "https://divulgacaoemmaos.netlify.app";
+  assert.equal((await chamar(publico, "POST", "/api/evento", { tipo: "clique_mentoria", pagina: "resultado", ...sessao })).status, 204);
+  const r = await publico(new Request(SITE + "/api/evento", {
+    method: "POST", headers: { "Content-Type": "text/plain", Origin: vendas },
+    body: JSON.stringify({ tipo: "clique_compra", pagina: "vendas", origem: { utm_source: "diagnostico" } }),
+  }));
+  assert.equal(r.status, 204);
+  assert.equal(r.headers.get("Access-Control-Allow-Origin"), vendas);
+  assert.equal((await chamar(publico, "POST", "/api/evento", { tipo: "visita", pagina: "inicio" }, vendas)).status, 403);
+  assert.equal((await chamar(publico, "POST", "/api/evento", { tipo: "visita", pagina: "vendas" }, "https://golpe.exemplo.net")).status, 403);
+  assert.equal((await chamar(publico, "POST", "/api/evento", { tipo: "hack", pagina: "inicio" })).status, 400);
+  const m = await chamar(adminFn, "GET", "/api/admin/metricas?dias=7");
+  assert.equal(m.dados.cliques_mentoria, 1);
+  assert.equal(m.dados.vendas_compra, 1);
+  const lead = (await chamar(adminFn, "GET", "/api/admin/leads")).dados.find((l: { id: string }) => l.id === sessao.leadId);
+  assert.ok(lead.clicou_mentoria_em);
+});
 await caso("e-mail em ADMIN_PRINCIPAIS é principal", async () => {
   const r = await chamar(adminFn, "GET", "/api/admin/eu");
   assert.equal(r.dados.papel, "owner");

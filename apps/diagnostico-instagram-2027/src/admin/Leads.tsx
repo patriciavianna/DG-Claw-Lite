@@ -268,7 +268,7 @@ export function Leads({ admin }: { admin: Admin }) {
       "frente_prioritaria",
       ...PERGUNTAS.map((p) => `p${p.numero}_${p.id}`),
       ...PERGUNTAS_TRAFEGO.map((p) => `p${p.numero}_${p.id}`),
-      "qualificado", "pediu_conversa_em", "retorno_em", "responsavel", "autoriza_mensagens", "canal_whatsapp", "canal_email",
+      "qualificado", "pediu_conversa_em", "clicou_mentoria_em", "retorno_em", "responsavel", "autoriza_mensagens", "canal_whatsapp", "canal_email",
       "autorizacao_em", "autorizacao_revogada_em", "versao_aviso", "ciencia_aviso_em",
       "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "referrer", "observacoes",
     ];
@@ -284,7 +284,7 @@ export function Leads({ admin }: { admin: Admin }) {
       l.abordagem ? ABORDAGEM_ROTULO[l.abordagem] : "",
       ...PERGUNTAS.map((p) => l.respostas?.[p.id] ?? ""),
       ...PERGUNTAS_TRAFEGO.map((p) => l.respostas_trafego?.[p.id] ?? ""),
-      l.qualificado ? "sim" : "não", l.contato_solicitado_em, l.retorno_em?.slice(0, 10) ?? "", l.responsavel,
+      l.qualificado ? "sim" : "não", l.contato_solicitado_em, l.clicou_mentoria_em ?? "", l.retorno_em?.slice(0, 10) ?? "", l.responsavel,
       l.autoriza_mensagens ? "sim" : "não", l.canal_whatsapp ? "sim" : "não", l.canal_email ? "sim" : "não",
       l.autoriza_mensagens_em, l.mensagens_revogadas_em, l.versao_aviso, l.aviso_privacidade_em,
       l.utm_source, l.utm_medium, l.utm_campaign, l.utm_content, l.utm_term, l.referrer, l.observacoes,
@@ -488,6 +488,7 @@ export function Leads({ admin }: { admin: Admin }) {
                     <td className="px-4 py-3">
                       <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} somenteLeitura={!podeAtender(papel)} />
                       {l.contato_solicitado_em && <p className="mt-1 text-xs text-orange-700">pediu conversa</p>}
+                      {l.clicou_mentoria_em && <p className="mt-1 text-xs text-sky-700">clicou na mentoria</p>}
                       {l.retorno_em && (
                         <p className={`mt-1 text-xs ${l.retorno_em.slice(0, 10) <= hojeISO() ? "font-bold text-red-700" : "text-cinza-texto"}`}>
                           retorno {dataCurta(l.retorno_em)}

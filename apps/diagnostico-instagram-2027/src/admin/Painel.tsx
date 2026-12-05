@@ -1,16 +1,18 @@
 import { useState } from "react";
-import { LogOut, Settings, Users, UserSquare2 } from "lucide-react";
+import { BarChart3, LogOut, Settings, Users, UserSquare2 } from "lucide-react";
 import { Marca } from "../components/ui";
 import type { Admin } from "./AdminApp";
 import { Leads } from "./Leads";
+import { Metricas } from "./Metricas";
 import { Configuracoes } from "./Configuracoes";
 import { Administradores } from "./Administradores";
 import { podeAdministrar, rotuloPapel } from "./permissoes";
 
-type Aba = "leads" | "config" | "admins";
+type Aba = "leads" | "metricas" | "config" | "admins";
 
 const ABAS: { id: Aba; rotulo: string; Icone: typeof Users; restrita: boolean }[] = [
   { id: "leads", rotulo: "Leads", Icone: UserSquare2, restrita: false },
+  { id: "metricas", rotulo: "Métricas", Icone: BarChart3, restrita: false },
   { id: "config", rotulo: "Configurações", Icone: Settings, restrita: true },
   { id: "admins", rotulo: "Equipe", Icone: Users, restrita: true },
 ];
@@ -60,6 +62,7 @@ export function Painel({ admin, aoSair }: { admin: Admin; aoSair: () => void }) 
 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {aba === "leads" && <Leads admin={admin} />}
+        {aba === "metricas" && <Metricas />}
         {aba === "config" && <Configuracoes />}
         {aba === "admins" && <Administradores admin={admin} />}
       </main>

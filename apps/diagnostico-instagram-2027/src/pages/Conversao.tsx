@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowUpRight, CheckCircle2, Info, MessageCircle } from "lucide-react";
 import { Aviso, Botao, BotaoLink } from "../components/ui";
 import { useConfig } from "../lib/config";
-import { solicitarContato, type Sessao } from "../lib/api";
+import { registrarEvento, solicitarContato, type Sessao } from "../lib/api";
 import { mensagemDeErro } from "../lib/servidor";
 
 const MENTORAS = [
@@ -17,6 +17,20 @@ const MENTORAS = [
     area: "Tráfego pago, campanhas e análise de anúncios.",
   },
 ];
+
+/** Marca o link para a página de vendas contar quem veio do diagnóstico (se o link ainda não tiver origem). */
+function comOrigemDiagnostico(link: string): string {
+  try {
+    const u = new URL(link);
+    if (!u.searchParams.has("utm_source")) {
+      u.searchParams.set("utm_source", "diagnostico");
+      u.searchParams.set("utm_medium", "resultado");
+    }
+    return u.toString();
+  } catch {
+    return link;
+  }
+}
 
 type Modo = "sessao" | "demo" | "compartilhado";
 
@@ -49,7 +63,7 @@ export function Conversao({
     }
   };
 
-  const linkMentoria = config?.link_mentoria ?? "https://divulgacaoemmaos.netlify.app/";
+  const linkMentoria = comOrigemDiagnostico(config?.link_mentoria ?? "https://divulgacaoemmaos.netlify.app/");
   const linkContato = config?.link_contato ?? "";
 
   return (
@@ -84,7 +98,11 @@ export function Conversao({
       </div>
 
       <div className="mt-8 flex flex-col gap-3">
-        <BotaoLink href={linkMentoria} grande icone={<ArrowUpRight className="order-last size-5" aria-hidden />}>
+        <BotaoLink
+          href={linkMentoria}
+          onClick={() => registrarEvento("clique_mentoria", modo === "compartilhado" ? "compartilhado" : "resultado", sessao)}
+          grande
+          icone={<ArrowUpRight className="order-last size-5" aria-hidden />}>
           QUERO CONHECER A MENTORIA
         </BotaoLink>
 

@@ -203,6 +203,7 @@ export function LeadDetalhe({
             <Linha rotulo="Nicho">{lead.segmento ?? "—"}</Linha>
             <Linha rotulo="Status">{rotuloStatus(lead.status)}</Linha>
             <Linha rotulo="Pediu conversa">{lead.contato_solicitado_em ? dataHora(lead.contato_solicitado_em) : "não"}</Linha>
+            <Linha rotulo="Clicou na mentoria">{lead.clicou_mentoria_em ? dataHora(lead.clicou_mentoria_em) : "não"}</Linha>
           </dl>
         </section>
 

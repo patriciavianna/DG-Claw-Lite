@@ -4,10 +4,16 @@ import { Resultado } from "./Resultado";
 import { Conversao } from "./Conversao";
 import { decodificarCompartilhado } from "../lib/diagnostico";
 import { navegar } from "../lib/rotas";
+import { registrarEvento } from "../lib/api";
+import { useEffect } from "react";
 
 export function ResultadoCompartilhado() {
   const respostas = decodificarCompartilhado(new URLSearchParams(window.location.search).get("r"));
   const fazerOMeu = () => navegar("/");
+  const valido = respostas !== null;
+  useEffect(() => {
+    if (valido) registrarEvento("visita", "compartilhado");
+  }, [valido]);
 
   return (
     <Layout>

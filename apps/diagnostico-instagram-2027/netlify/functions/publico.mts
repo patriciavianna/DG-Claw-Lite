@@ -6,6 +6,8 @@ import { db } from "../lib/db.ts";
 import { erro, json, lerJson, origemValida, texto, tratarErro } from "../lib/http.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Página de vendas da mentoria: pode registrar visitas e cliques (nada além disso).
+const SITE_VENDAS = "https://divulgacaoemmaos.netlify.app";
 const CONFIG_PUBLICA = ["link_mentoria", "link_contato", "controlador_nome", "contato_privacidade", "retencao_meses"];
 
 function sessao(corpo: Record<string, unknown>) {
@@ -28,6 +30,26 @@ export default async (req: Request) => {
     }
 
     if (req.method !== "POST") return erro("Método não permitido.", 405);
+
+    if (rota === "/api/evento") {
+      // Métrica anônima. O lead só é associado se o token do próprio cadastro conferir.
+      // A página de vendas (outro domínio) só pode registrar eventos da página "vendas".
+      const deVendas = req.headers.get("Origin") === SITE_VENDAS;
+      if (!deVendas && !origemValida(req)) return erro("Origem não permitida.", 403);
+      const corpo = await lerJson(req, 2_000);
+      const pagina = texto(corpo.pagina, 30);
+      if (deVendas && pagina !== "vendas") return erro("Origem não permitida.", 403);
+      const s = deVendas ? null : sessao(corpo);
+      const origem = typeof corpo.origem === "object" && corpo.origem ? corpo.origem : {};
+      await db.sql`select registrar_evento(
+        ${texto(corpo.tipo, 30)}, ${pagina},
+        ${s?.leadId ?? null}::uuid, ${s?.token ?? null}, ${JSON.stringify(origem)}::jsonb)`;
+      return new Response(null, {
+        status: 204,
+        headers: deVendas ? { "Access-Control-Allow-Origin": SITE_VENDAS, Vary: "Origin" } : {},
+      });
+    }
+
     if (!origemValida(req)) return erro("Origem não permitida.", 403);
     const corpo = await lerJson(req);
 
@@ -59,16 +81,6 @@ export default async (req: Request) => {
           ${texto(corpo.interesse, 10)}
         ) as r`;
       return json(linha.r);
-    }
-
-    if (rota === "/api/evento") {
-      // Métrica anônima. O lead só é associado se o token do próprio cadastro conferir.
-      const s = sessao(corpo);
-      const origem = typeof corpo.origem === "object" && corpo.origem ? corpo.origem : {};
-      await db.sql`select registrar_evento(
-        ${texto(corpo.tipo, 30)}, ${texto(corpo.pagina, 30)},
-        ${s?.leadId ?? null}::uuid, ${s?.token ?? null}, ${JSON.stringify(origem)}::jsonb)`;
-      return new Response(null, { status: 204 });
     }
 
     if (rota === "/api/contato") {

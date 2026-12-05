@@ -85,6 +85,7 @@ export interface Lead {
   diagnostico_concluido: boolean;
   abordagem: string | null;
   qualificado: boolean;
+  clicou_mentoria_em: string | null;
 }
 
 export const dataHora = (iso: string | null) =>
