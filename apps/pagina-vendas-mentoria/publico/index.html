@@ -192,6 +192,12 @@ p{margin:0}
 .pitch{margin:8px auto 0;max-width:620px;width:100%;background:var(--pale);color:#141414;border:2px solid #141414;box-shadow:6px 6px 0 var(--yellow);border-radius:24px;padding:clamp(20px,4vw,32px);display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
 .pitch p{margin:0;color:#3a3a36}
 .btn-agencia{align-self:flex-end;margin-top:4px;display:inline-block;background:var(--yellow);color:#141414;border:1.5px solid #141414;border-radius:999px;padding:7px 14px;font-size:.82rem;font-weight:600;text-decoration:none;line-height:1.2}
+.depos{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.depo{margin:0;background:var(--surface);border:2px solid var(--ink);border-radius:24px;box-shadow:6px 6px 0 var(--yellow);padding:clamp(20px,4vw,28px);display:flex;flex-direction:column;gap:12px}
+.depo blockquote{margin:0;font-size:1.05rem;line-height:1.55}
+.depo blockquote p{margin:0}
+.depo figcaption{font-size:.9rem;color:var(--muted)}
+.estrelas{margin:0;color:var(--yellow);font-size:1.2rem;letter-spacing:.1em;-webkit-text-stroke:.5px #141414}
 .diag{text-align:center;color:var(--muted);font-size:.95rem}
 .diag a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .btn-agencia:hover{background:#141414;color:var(--yellow)}
@@ -425,6 +431,25 @@ footer .wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
       </article>
     </div>
 <div class="cta-row"><a class="btn" href="https://pay.kiwify.com.br/soBy8M2" target="_blank" rel="noopener">Quero aprender com as duas</a></div>
+  </div>
+</section>
+
+<section id="depoimentos" class="s-soft" aria-labelledby="depoimentos-titulo">
+  <div class="wrap stack">
+    <p class="eyebrow" style="text-align:center">Avaliações no Google</p>
+    <h2 id="depoimentos-titulo" style="text-align:center">O que dizem as alunas da Patrícia Vianna</h2>
+    <div class="depos">
+      <figure class="depo">
+        <p class="estrelas" role="img" aria-label="5 de 5 estrelas">★★★★★</p>
+        <blockquote><p>“Patrícia, foram aulas muito boas… Daquelas que a gente sai querendo colocar tudo que aprendeu em prática. Hj consigo divulgar meu trabalho com mais qualidade! Obrigada!”</p></blockquote>
+        <figcaption><strong>Fernanda M.</strong> · avaliação no Google</figcaption>
+      </figure>
+      <figure class="depo">
+        <p class="estrelas" role="img" aria-label="5 de 5 estrelas">★★★★★</p>
+        <blockquote><p>“A mentoria da Patrícia é super prática e ela realmente facilita o caminho para o entendimento ao usar as diversas ferramentas que apresenta. Além disto tem uma entrega incrivelmente acima do esperado.”</p></blockquote>
+        <figcaption><strong>Mariza B.</strong> · avaliação no Google</figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
