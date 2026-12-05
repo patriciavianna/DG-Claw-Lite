@@ -286,6 +286,7 @@ p{margin:0}
 .lotes li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;color:var(--muted)}
 .lotes li.atual{border:2px solid var(--ink);background:var(--yellow-soft);color:var(--ink);font-weight:600}
 .lotes li.atual span::after{content:" · valor atual";font-weight:600}
+.lotes strong{white-space:nowrap}
 .lotes li.passou{text-decoration:line-through;opacity:.6}
 .includes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;text-align:left;width:100%}
 .includes li{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:10px}
@@ -598,10 +599,10 @@ footer .wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
   catch (e) { hoje = new Date().toISOString().slice(0, 10); }
   var lotes = [
     { ate: "2026-12-11" },
-    { ate: "2027-01-10", preco: "R$ 497", selo: "2º lote · até 10/01/2027",
+    { ate: "2027-01-10", link: "https://pay.kiwify.com.br/CvqtDTu", preco: "R$ 497", selo: "2º lote · até 10/01/2027",
       prazo: "Valor do 2º lote até <strong>10 de janeiro de 2027</strong>. Depois, R$ 597.",
       resumo: "2º lote até 10/01: R$ 497 à vista ou em até 12x no cartão. Depois sobe para R$ 597" },
-    { ate: "9999-12-31", preco: "R$ 597", selo: "Último lote",
+    { ate: "9999-12-31", link: "https://pay.kiwify.com.br/MBUNavi", preco: "R$ 597", selo: "Último lote",
       prazo: "Valor do último lote, até o início da turma em <strong>26 de janeiro de 2027</strong>.",
       resumo: "R$ 597 à vista ou em até 12x no cartão" }
   ];
@@ -612,6 +613,8 @@ footer .wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
   var l = lotes[i];
   if (!l.preco) return; // Black Friday: o texto do HTML já está certo
   function poe(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+  var botoes = document.querySelectorAll('a[href^="https://pay.kiwify.com.br/"]');
+  for (var b = 0; b < botoes.length; b++) botoes[b].href = l.link;
   poe("oferta-selo", l.selo);
   poe("oferta-preco", l.preco + " <small>à vista</small>");
   poe("oferta-parcelas", "ou em até <strong>12x no cartão</strong><small>Valor das parcelas na página de pagamento, por participante</small>");
