@@ -5,7 +5,10 @@ import { Aviso, Botao } from "../components/ui";
 import {
   PERGUNTAS,
   PERGUNTAS_TRAFEGO,
+  ROTULO_FATURAMENTO,
   ROTULO_INTERESSE,
+  ROTULO_INVESTIMENTO,
+  ROTULO_PREFERENCIA,
   calcularResultado,
   calcularTrafego,
   perfilCompleto,
@@ -275,6 +278,25 @@ export function LeadDetalhe({
                 <p className="mt-1 text-sm text-cinza-texto">
                   Diagnóstico feito antes das perguntas de tráfego pago existirem.
                 </p>
+              )}
+
+              <h4 className="mt-6 border-t border-cinza-borda pt-4 font-bold">
+                Momento do negócio
+                {lead.potencial_alto && (
+                  <span className="ml-2 rounded bg-preto px-1.5 py-0.5 text-xs font-bold text-amarelo">potencial alto</span>
+                )}
+              </h4>
+              {lead.faturamento ? (
+                <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-[12rem_1fr]">
+                  <dt className="text-cinza-texto">Faturamento mensal</dt>
+                  <dd>{ROTULO_FATURAMENTO[lead.faturamento]}</dd>
+                  <dt className="text-cinza-texto">Investe em divulgação</dt>
+                  <dd>{lead.investimento ? ROTULO_INVESTIMENTO[lead.investimento] : "—"}</dd>
+                  <dt className="text-cinza-texto">Prefere</dt>
+                  <dd>{lead.preferencia ? ROTULO_PREFERENCIA[lead.preferencia] : "—"}</dd>
+                </dl>
+              ) : (
+                <p className="mt-1 text-sm text-cinza-texto">Diagnóstico feito antes destas perguntas existirem.</p>
               )}
             </>
           ) : (

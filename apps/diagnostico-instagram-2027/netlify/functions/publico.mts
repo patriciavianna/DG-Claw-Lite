@@ -10,6 +10,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SITE_VENDAS = "https://divulgacaoemmaos.netlify.app";
 const CONFIG_PUBLICA = ["link_mentoria", "link_contato", "controlador_nome", "contato_privacidade", "retencao_meses"];
 
+// Mesmas opções aceitas pelo banco (salvar_momento); conferidas antes de gravar qualquer coisa.
+const OPCOES_MOMENTO: Record<string, string[]> = {
+  faturamento: ["ate_5k", "5k_15k", "15k_50k", "acima_50k", "nao_informado"],
+  investimento: ["nada", "ate_300", "300_1000", "acima_1000", "nao_informado"],
+  preferencia: ["sozinho", "individual", "fazer_por_mim", "nao_informado"],
+};
+const momentoValido = (m: Record<string, unknown>) =>
+  Object.entries(OPCOES_MOMENTO).every(([k, opcoes]) => typeof m[k] === "string" && opcoes.includes(m[k] as string));
+
 function sessao(corpo: Record<string, unknown>) {
   const leadId = texto(corpo.leadId, 40);
   const token = texto(corpo.token, 100);
@@ -74,12 +83,20 @@ export default async (req: Request) => {
       const respostas = objeto(corpo.respostas);
       const respostasTrafego = objeto(corpo.respostasTrafego);
       if (!respostas || !respostasTrafego) return erro("Respostas inválidas.", 400);
+      // Parte 3 · Seu momento (opcional para quem ainda está com a versão anterior do app aberta)
+      const momento = objeto(corpo.momento) as Record<string, unknown> | null;
+      if (momento && !momentoValido(momento)) return erro("Respostas inválidas.", 400);
       const [linha] = await db.sql<{ r: unknown }>`
         select salvar_diagnostico(
           ${s.leadId}::uuid, ${s.token},
           ${JSON.stringify(respostas)}::jsonb, ${JSON.stringify(respostasTrafego)}::jsonb,
           ${texto(corpo.interesse, 10)}
         ) as r`;
+      if (momento) {
+        await db.sql`select salvar_momento(
+          ${s.leadId}::uuid, ${s.token},
+          ${texto(momento.faturamento, 20)}, ${texto(momento.investimento, 20)}, ${texto(momento.preferencia, 20)})`;
+      }
       return json(linha.r);
     }
 

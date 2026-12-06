@@ -170,6 +170,29 @@ begin
   end if;
 end $$;
 
+-- 5c. Parte 3 · Seu momento: só com token, só opções válidas, selo de potencial alto
+do $$
+declare v jsonb; m jsonb;
+begin
+  select valor into v from ctx where chave = 'lead';
+  begin perform salvar_momento((v->>'id')::uuid, 'token-falso', '15k_50k', 'ate_300', 'individual');
+    raise exception 'momento com token falso aceito'; exception when insufficient_privilege then null; end;
+  begin perform salvar_momento((v->>'id')::uuid, v->>'token', '1 milhão', 'ate_300', 'individual');
+    raise exception 'faixa inválida aceita'; exception when invalid_parameter_value then null; end;
+  perform salvar_momento((v->>'id')::uuid, v->>'token', '15k_50k', 'ate_300', 'individual');
+  if not (select potencial_alto from vw_leads where id = (v->>'id')::uuid) then
+    raise exception 'deveria ter potencial alto';
+  end if;
+  m := metricas_momento(30);
+  if (m->>'responderam')::int <> 1 or (m->>'potencial_alto')::int <> 1 or (m->'faturamento'->>'15k_50k')::int <> 1 then
+    raise exception 'métricas do momento erradas: %', m;
+  end if;
+  perform salvar_momento((v->>'id')::uuid, v->>'token', 'nao_informado', 'nao_informado', 'sozinho');
+  if (select potencial_alto from vw_leads where id = (v->>'id')::uuid) then
+    raise exception 'não deveria ter potencial alto';
+  end if;
+end $$;
+
 -- 6. Retenção
 update leads set criado_em = now() - interval '25 months';
 do $$

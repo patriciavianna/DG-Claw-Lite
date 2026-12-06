@@ -88,11 +88,13 @@ describe("pontuação e categorias", () => {
 describe("frente de tráfego pago", () => {
   const t = (codigo: string) => decodificarCompartilhado("2222222" + codigo)!.trafego!;
 
-  it("tem 4 perguntas pontuadas, 2/1/0, e 12 itens no questionário (o último sem nota)", () => {
+  it("tem 4 perguntas pontuadas, 2/1/0, e 15 itens no questionário (interesse e momento sem nota)", () => {
     expect(PERGUNTAS_TRAFEGO).toHaveLength(4);
     for (const p of PERGUNTAS_TRAFEGO) expect(p.opcoes.map((o) => o.valor)).toEqual([2, 1, 0]);
-    expect(ITENS_QUESTIONARIO).toHaveLength(12);
-    expect(ITENS_QUESTIONARIO.at(-1)!.id).toBe("interesse");
+    expect(ITENS_QUESTIONARIO).toHaveLength(15);
+    expect(ITENS_QUESTIONARIO[11].id).toBe("interesse");
+    expect(ITENS_QUESTIONARIO.slice(12).map((p) => p.id)).toEqual(["faturamento", "investimento", "preferencia"]);
+    expect(ITENS_QUESTIONARIO.map((p) => p.numero)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
   });
 
   it("faixas: até 40% iniciando, até 75% em desenvolvimento, acima estruturado", () => {
@@ -118,12 +120,14 @@ describe("frente de tráfego pago", () => {
     expect(frentePrioritaria(79, 88)).toBe("otimizacao");
   });
 
-  it("separa as respostas e exige as 12", () => {
-    const todas = { ...r("2101201"), ...t("1020"), interesse: 2 } as const;
+  it("separa as respostas e exige as 15", () => {
+    const todas = { ...r("2101201"), ...t("1020"), interesse: 2, faturamento: 2, investimento: 4, preferencia: 1 } as const;
     expect(respostasCompletas(todas)).toBe(true);
-    expect(respostasCompletas({ ...r("2101201"), ...t("1020") })).toBe(false);
+    expect(respostasCompletas({ ...r("2101201"), ...t("1020"), interesse: 2 })).toBe(false);
+    expect(respostasCompletas({ ...todas, preferencia: 4 })).toBe(false); // só há 4 opções (0 a 3)
     const s = separarRespostas(todas);
     expect(s.interesse).toBe("sim");
+    expect(s.momento).toEqual({ faturamento: "15k_50k", investimento: "nao_informado", preferencia: "individual" });
     expect(Object.keys(s.trafego)).toEqual(["anuncios", "publico", "medicao", "orcamento"]);
   });
 

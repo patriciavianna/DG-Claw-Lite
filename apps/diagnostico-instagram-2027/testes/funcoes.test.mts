@@ -182,6 +182,20 @@ await caso("escrita no painel vinda de outro site é bloqueada", async () => {
 
 // ---------------- Principal via ADMIN_PRINCIPAIS ----------------
 logar("dona@exemplo.com", []);
+await caso("Parte 3 · Seu momento: salva, valida e aparece no painel e nas métricas", async () => {
+  const base = { ...sessao, respostas: { oferta: 2, bio: 0, destaques: 1, conteudo: 1, confianca: 0, conversao: 0, ia: 2 },
+    respostasTrafego: { anuncios: 1, publico: 1, medicao: 0, orcamento: 2 }, interesse: "sim" };
+  const ruim = await chamar(publico, "POST", "/api/diagnostico", { ...base, momento: { faturamento: "rico", investimento: "nada", preferencia: "sozinho" } });
+  assert.equal(ruim.status, 400);
+  const ok = await chamar(publico, "POST", "/api/diagnostico", { ...base, momento: { faturamento: "acima_50k", investimento: "acima_1000", preferencia: "fazer_por_mim" } });
+  assert.equal(ok.status, 200);
+  const lead = (await chamar(adminFn, "GET", "/api/admin/leads")).dados.find((l: { id: string }) => l.id === sessao.leadId);
+  assert.equal(lead.faturamento, "acima_50k");
+  assert.equal(lead.potencial_alto, true);
+  const m = await chamar(adminFn, "GET", "/api/admin/metricas?dias=7");
+  assert.equal(m.dados.momento.potencial_alto, 1);
+  assert.equal(m.dados.momento.preferencia.fazer_por_mim, 1);
+});
 await caso("eventos: diagnóstico, página de vendas (com CORS) e bloqueios", async () => {
   const vendas = "https://divulgacaoemmaos.netlify.app";
   assert.equal((await chamar(publico, "POST", "/api/evento", { tipo: "clique_mentoria", pagina: "resultado", ...sessao })).status, 204);

@@ -6,7 +6,7 @@ import { Cadastro } from "./Cadastro";
 import { Questionario } from "./Questionario";
 import { Resultado } from "./Resultado";
 import { Conversao } from "./Conversao";
-import { ITENS_QUESTIONARIO, respostasCompletas, separarRespostas, type Respostas, type Valor } from "../lib/diagnostico";
+import { ITENS_QUESTIONARIO, respostasCompletas, separarRespostas, type Respostas } from "../lib/diagnostico";
 import { CADASTRO_VAZIO, type DadosCadastro } from "../lib/validacao";
 import { registrarLead, salvarDiagnostico, type Sessao } from "../lib/api";
 import { mensagemDeErro } from "../lib/servidor";
@@ -100,7 +100,7 @@ export function Fluxo() {
     }
   };
 
-  const responder = (valor: Valor) => {
+  const responder = (valor: number) => {
     const p = ITENS_QUESTIONARIO[atual.current.indice];
     setEstado((e) => ({ ...e, respostas: { ...e.respostas, [p.id]: valor } }));
   };

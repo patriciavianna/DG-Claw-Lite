@@ -109,8 +109,10 @@ export default async (req: Request) => {
     // ---- Métricas do funil -------------------------------------------------
     if (recurso === "metricas" && m === "GET") {
       const dias = Number(new URL(req.url).searchParams.get("dias")) || 30;
-      const [linha] = await db.sql<{ r: unknown }>`select metricas_funil(${Math.min(Math.max(Math.trunc(dias), 1), 3650)}) as r`;
-      return json(linha.r);
+      const periodo = Math.min(Math.max(Math.trunc(dias), 1), 3650);
+      const [linha] = await db.sql<{ r: Record<string, unknown>; m: unknown }>`
+        select metricas_funil(${periodo}) as r, metricas_momento(${periodo}) as m`;
+      return json({ ...linha.r, momento: linha.m });
     }
 
     // ---- Pessoas que podem atender (para escolher o responsável) ----------

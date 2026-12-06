@@ -188,6 +188,11 @@ não aparece. No site publicado esse aviso não aparece.
     vendas pelo botão do resultado aparece com origem `diagnostico`.
   - Os eventos são anônimos (sem IP nem cookie). O clique só aparece na ficha do lead
     (“Clicou na mentoria”) quando é feito na página do próprio resultado.
+- **Parte 3 · Seu momento** (perguntas 13 a 15, opcionais, sem nota): faixa de faturamento
+  mensal, quanto investe por mês em divulgação e como prefere resolver (aprender e fazer,
+  acompanhamento individual ou que façam por ele). Selo **potencial alto** = fatura R$ 15 mil
+  ou mais **e** quer acompanhamento individual ou que façam por ele. Aparece no indicador,
+  no filtro “Momento”, na ficha, no CSV e na aba Métricas (“O público pode investir?”).
 - **Status:** novo → contatado → interessado → reunião solicitada → matriculado. O pedido
   de conversa muda o status sozinho. Cada mudança fica no histórico, com data e autora.
 - **Recadastros:** o mesmo WhatsApp cadastrado de novo fica ligado ao primeiro;

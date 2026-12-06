@@ -17,16 +17,19 @@ export type PerguntaId =
 
 export type TrafegoId = "anuncios" | "publico" | "medicao" | "orcamento";
 
-export type ChaveResposta = PerguntaId | TrafegoId | "interesse";
+export type MomentoId = "faturamento" | "investimento" | "preferencia";
 
-export type Frente = "perfil" | "trafego";
+export type ChaveResposta = PerguntaId | TrafegoId | "interesse" | MomentoId;
+
+export type Frente = "perfil" | "trafego" | "momento";
 
 export type Valor = 0 | 1 | 2;
 
 export interface Opcao {
-  letra: "A" | "B" | "C";
+  letra: "A" | "B" | "C" | "D" | "E";
   texto: string;
-  valor: Valor;
+  /** 0 a 2 nas perguntas que pontuam; nas da Parte 3 é só o índice da opção. */
+  valor: number;
 }
 
 export interface ItemQuestionario {
@@ -385,8 +388,97 @@ export const ROTULO_INTERESSE: Record<Interesse, string> = {
   nao: "Agora não",
 };
 
-/** Ordem em que as perguntas aparecem: 7 do perfil, 4 de tráfego e a de interesse. */
-export const ITENS_QUESTIONARIO: ItemQuestionario[] = [...PERGUNTAS, ...PERGUNTAS_TRAFEGO, PERGUNTA_INTERESSE];
+// ---------------------------------------------------------------------------
+// Parte 3 · Seu momento: não pontua. Serve para a equipe entender se o público
+// pode investir e o que prefere (mentoria em grupo, individual ou agência).
+// ---------------------------------------------------------------------------
+export type Faturamento = "ate_5k" | "5k_15k" | "15k_50k" | "acima_50k" | "nao_informado";
+export type Investimento = "nada" | "ate_300" | "300_1000" | "acima_1000" | "nao_informado";
+export type Preferencia = "sozinho" | "individual" | "fazer_por_mim" | "nao_informado";
+
+interface PerguntaMomento<C extends string> extends ItemQuestionario {
+  id: MomentoId;
+  /** Código guardado no banco para cada opção, na ordem das opções. */
+  codigos: C[];
+}
+
+const naoDizer = (letra: Opcao["letra"], valor: number): Opcao => ({ letra, texto: "Prefiro não dizer.", valor });
+
+export const PERGUNTA_FATURAMENTO: PerguntaMomento<Faturamento> = {
+  id: "faturamento",
+  numero: 13,
+  frente: "momento",
+  titulo: "Faturamento",
+  enunciado: "Qual é o faturamento mensal médio do seu negócio?",
+  opcoes: [
+    { letra: "A", texto: "Até R$ 5 mil.", valor: 0 },
+    { letra: "B", texto: "De R$ 5 mil a R$ 15 mil.", valor: 1 },
+    { letra: "C", texto: "De R$ 15 mil a R$ 50 mil.", valor: 2 },
+    { letra: "D", texto: "Acima de R$ 50 mil.", valor: 3 },
+    naoDizer("E", 4),
+  ],
+  codigos: ["ate_5k", "5k_15k", "15k_50k", "acima_50k", "nao_informado"],
+};
+
+export const PERGUNTA_INVESTIMENTO: PerguntaMomento<Investimento> = {
+  id: "investimento",
+  numero: 14,
+  frente: "momento",
+  titulo: "Investimento em divulgação",
+  enunciado: "Quanto você investe hoje, por mês, em divulgação (anúncios, designer, social media, agência)?",
+  opcoes: [
+    { letra: "A", texto: "Nada, por enquanto.", valor: 0 },
+    { letra: "B", texto: "Até R$ 300.", valor: 1 },
+    { letra: "C", texto: "De R$ 300 a R$ 1.000.", valor: 2 },
+    { letra: "D", texto: "Acima de R$ 1.000.", valor: 3 },
+    naoDizer("E", 4),
+  ],
+  codigos: ["nada", "ate_300", "300_1000", "acima_1000", "nao_informado"],
+};
+
+export const PERGUNTA_PREFERENCIA: PerguntaMomento<Preferencia> = {
+  id: "preferencia",
+  numero: 15,
+  frente: "momento",
+  titulo: "Como prefere resolver",
+  enunciado: "Como você prefere resolver a divulgação do seu negócio?",
+  opcoes: [
+    { letra: "A", texto: "Quero aprender e fazer eu mesmo(a).", valor: 0 },
+    { letra: "B", texto: "Quero aprender com acompanhamento individual.", valor: 1 },
+    { letra: "C", texto: "Quero que alguém faça por mim.", valor: 2 },
+    naoDizer("D", 3),
+  ],
+  codigos: ["sozinho", "individual", "fazer_por_mim", "nao_informado"],
+};
+
+export const PERGUNTAS_MOMENTO = [PERGUNTA_FATURAMENTO, PERGUNTA_INVESTIMENTO, PERGUNTA_PREFERENCIA] as const;
+
+export const ROTULO_FATURAMENTO: Record<Faturamento, string> = {
+  ate_5k: "Até R$ 5 mil", "5k_15k": "R$ 5 a 15 mil", "15k_50k": "R$ 15 a 50 mil",
+  acima_50k: "Acima de R$ 50 mil", nao_informado: "Não informou",
+};
+export const ROTULO_INVESTIMENTO: Record<Investimento, string> = {
+  nada: "Nada", ate_300: "Até R$ 300", "300_1000": "R$ 300 a 1.000",
+  acima_1000: "Acima de R$ 1.000", nao_informado: "Não informou",
+};
+export const ROTULO_PREFERENCIA: Record<Preferencia, string> = {
+  sozinho: "Aprender e fazer", individual: "Acompanhamento individual",
+  fazer_por_mim: "Que façam por mim", nao_informado: "Não informou",
+};
+
+export interface Momento {
+  faturamento: Faturamento;
+  investimento: Investimento;
+  preferencia: Preferencia;
+}
+
+/** Ordem em que as perguntas aparecem: 7 do perfil, 4 de tráfego, a de interesse e as 3 do momento. */
+export const ITENS_QUESTIONARIO: ItemQuestionario[] = [
+  ...PERGUNTAS,
+  ...PERGUNTAS_TRAFEGO,
+  PERGUNTA_INTERESSE,
+  ...PERGUNTAS_MOMENTO,
+];
 
 export type CategoriaTrafegoId = "iniciando" | "desenvolvimento" | "estruturado";
 
@@ -469,7 +561,7 @@ export function frentePrioritaria(percentualPerfil: number, percentualTrafego: n
 // Cálculo
 // ---------------------------------------------------------------------------
 
-export type Respostas = Partial<Record<ChaveResposta, Valor>>;
+export type Respostas = Partial<Record<ChaveResposta, number>>;
 export type RespostasPerfil = Record<PerguntaId, Valor>;
 export type RespostasTrafego = Record<TrafegoId, Valor>;
 
@@ -498,9 +590,9 @@ export interface ResultadoTrafego {
   checklist: string[];
 }
 
-/** Todas as 12 respostas (perfil, tráfego e interesse) estão preenchidas. */
-export function respostasCompletas(r: Respostas): r is Record<ChaveResposta, Valor> {
-  return ITENS_QUESTIONARIO.every((p) => r[p.id] === 0 || r[p.id] === 1 || r[p.id] === 2);
+/** Todas as 15 respostas (perfil, tráfego, interesse e momento) estão preenchidas com opções válidas. */
+export function respostasCompletas(r: Respostas): r is Record<ChaveResposta, number> {
+  return ITENS_QUESTIONARIO.every((p) => p.opcoes.some((o) => o.valor === r[p.id]));
 }
 
 export function perfilCompleto(r: Partial<Record<string, unknown>> | null | undefined): r is RespostasPerfil {
@@ -511,10 +603,15 @@ export function trafegoCompleto(r: Partial<Record<string, unknown>> | null | und
   return !!r && PERGUNTAS_TRAFEGO.every((p) => r[p.id] === 0 || r[p.id] === 1 || r[p.id] === 2);
 }
 
-export function separarRespostas(r: Record<ChaveResposta, Valor>) {
+export function separarRespostas(r: Record<ChaveResposta, number>) {
   const perfil = Object.fromEntries(PERGUNTAS.map((p) => [p.id, r[p.id]])) as RespostasPerfil;
   const trafego = Object.fromEntries(PERGUNTAS_TRAFEGO.map((p) => [p.id, r[p.id]])) as RespostasTrafego;
-  return { perfil, trafego, interesse: INTERESSE_POR_VALOR[r.interesse] };
+  const momento: Momento = {
+    faturamento: PERGUNTA_FATURAMENTO.codigos[r.faturamento],
+    investimento: PERGUNTA_INVESTIMENTO.codigos[r.investimento],
+    preferencia: PERGUNTA_PREFERENCIA.codigos[r.preferencia],
+  };
+  return { perfil, trafego, interesse: INTERESSE_POR_VALOR[r.interesse as Valor], momento };
 }
 
 export function categoriaPorPercentual(percentual: number): Categoria {

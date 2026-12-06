@@ -1,4 +1,4 @@
-import type { Interesse, PerguntaId, TrafegoId, Valor } from "../lib/diagnostico";
+import type { Faturamento, Interesse, Investimento, PerguntaId, Preferencia, TrafegoId, Valor } from "../lib/diagnostico";
 
 export type Status = "novo" | "contatado" | "interessado" | "reuniao_solicitada" | "matriculado";
 
@@ -86,6 +86,10 @@ export interface Lead {
   abordagem: string | null;
   qualificado: boolean;
   clicou_mentoria_em: string | null;
+  faturamento: Faturamento | null;
+  investimento: Investimento | null;
+  preferencia: Preferencia | null;
+  potencial_alto: boolean | null;
 }
 
 export const dataHora = (iso: string | null) =>

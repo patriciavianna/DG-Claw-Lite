@@ -3,6 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao, Carregando } from "../components/ui";
+import {
+  PERGUNTA_FATURAMENTO,
+  PERGUNTA_INVESTIMENTO,
+  PERGUNTA_PREFERENCIA,
+  ROTULO_FATURAMENTO,
+  ROTULO_INVESTIMENTO,
+  ROTULO_PREFERENCIA,
+} from "../lib/diagnostico";
 
 interface Funil {
   visitas: number;
@@ -26,6 +34,13 @@ interface Funil {
     vendas_whatsapp: number;
   }[];
   por_dia: { dia: string; visitas: number; cliques: number; vendas_visitas: number; vendas_compra: number }[];
+  momento?: {
+    responderam: number;
+    potencial_alto: number;
+    faturamento: Record<string, number>;
+    investimento: Record<string, number>;
+    preferencia: Record<string, number>;
+  };
 }
 
 const PERIODOS = [7, 30, 90] as const;
@@ -67,6 +82,37 @@ function Barras({ dias }: { dias: Funil["por_dia"] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function Distribuicao({ titulo, codigos, rotulos, contagem }: {
+  titulo: string;
+  codigos: readonly string[];
+  rotulos: Record<string, string>;
+  contagem: Record<string, number>;
+}) {
+  const total = codigos.reduce((t, c) => t + (contagem[c] ?? 0), 0);
+  return (
+    <div className="rounded-2xl bg-branco p-4 sm:p-5">
+      <h3 className="text-sm font-bold">{titulo}</h3>
+      <ul className="mt-3 space-y-2.5">
+        {codigos.map((c) => {
+          const n = contagem[c] ?? 0;
+          const pct = total ? Math.round((n / total) * 100) : 0;
+          return (
+            <li key={c} className="text-sm">
+              <div className="flex justify-between gap-2">
+                <span className={c === "nao_informado" ? "text-cinza-texto" : ""}>{rotulos[c]}</span>
+                <span className="font-semibold tabular-nums">{n} <span className="font-normal text-cinza-texto">· {pct}%</span></span>
+              </div>
+              <div className="mt-1 h-2 rounded-full bg-cinza">
+                <div className="h-2 rounded-full bg-preto" style={{ width: `${pct}%` }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -153,6 +199,26 @@ export function Metricas() {
               {dados.leads_clicaram} lead(s) identificados clicaram em “Conhecer a mentoria” (veja o selo na aba Leads).
             </p>
           </section>
+
+          {dados.momento && (
+            <section aria-labelledby="t-momento" className="space-y-3">
+              <h2 id="t-momento" className="text-lg font-extrabold">O público pode investir?</h2>
+              <p className="text-sm text-cinza-texto">
+                Respostas da Parte 3 do diagnóstico ({dados.momento.responderam} pessoa(s) no período, cada WhatsApp uma vez).{" "}
+                <strong className="text-preto">{dados.momento.potencial_alto} com potencial alto</strong>: faturam R$ 15 mil ou
+                mais por mês e querem acompanhamento individual ou que alguém faça por elas.
+              </p>
+              {dados.momento.responderam > 0 ? (
+                <div className="grid gap-3 lg:grid-cols-3">
+                  <Distribuicao titulo="Faturamento mensal" codigos={PERGUNTA_FATURAMENTO.codigos} rotulos={ROTULO_FATURAMENTO} contagem={dados.momento.faturamento} />
+                  <Distribuicao titulo="Investe hoje em divulgação, por mês" codigos={PERGUNTA_INVESTIMENTO.codigos} rotulos={ROTULO_INVESTIMENTO} contagem={dados.momento.investimento} />
+                  <Distribuicao titulo="Como prefere resolver" codigos={PERGUNTA_PREFERENCIA.codigos} rotulos={ROTULO_PREFERENCIA} contagem={dados.momento.preferencia} />
+                </div>
+              ) : (
+                <p className="text-sm text-cinza-texto">Ainda ninguém respondeu a Parte 3 neste período.</p>
+              )}
+            </section>
+          )}
 
           <section aria-labelledby="t-origem" className="space-y-3">
             <h2 id="t-origem" className="text-lg font-extrabold">Por origem</h2>

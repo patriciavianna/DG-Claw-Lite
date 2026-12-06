@@ -28,6 +28,13 @@ export function Privacidade() {
           <li>Nome completo, telefone com WhatsApp e @ do Instagram profissional.</li>
           <li>E-mail, nome do negócio e nicho, se você informar.</li>
           <li>Suas respostas sobre o perfil e sobre tráfego pago, as pontuações e as recomendações geradas.</li>
+          <li>
+            Se você responder, a faixa de faturamento mensal do negócio, a faixa de investimento em
+            divulgação e como prefere resolver a divulgação. Pedimos só faixas, nunca valores exatos, e
+            você pode escolher “Prefiro não dizer”. Usamos essas respostas para entender o momento do seu
+            negócio e indicar o formato de ajuda mais adequado (mentoria em grupo, acompanhamento
+            individual ou agência).
+          </li>
           <li>Origem da visita (parâmetros de campanha como utm_source) e data e hora do cadastro.</li>
           <li>
             Contagem de visitas e de cliques no botão da mentoria, com a origem da campanha. Essa

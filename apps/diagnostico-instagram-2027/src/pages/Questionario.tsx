@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Aviso, BarraProgresso, Botao, Cartao } from "../components/ui";
-import { ITENS_QUESTIONARIO, type Respostas, type Valor } from "../lib/diagnostico";
+import { ITENS_QUESTIONARIO, type Respostas } from "../lib/diagnostico";
 
 export function Questionario({
   indice,
@@ -14,7 +14,7 @@ export function Questionario({
 }: {
   indice: number;
   respostas: Respostas;
-  aoResponder: (valor: Valor) => void;
+  aoResponder: (valor: number) => void;
   aoAvancar: () => void;
   aoVoltar: () => void;
   enviando: boolean;
@@ -23,7 +23,9 @@ export function Questionario({
   const pergunta = ITENS_QUESTIONARIO[indice];
   const escolhida = respostas[pergunta.id];
   const ultima = indice === ITENS_QUESTIONARIO.length - 1;
-  const inicioTrafego = indice > 0 && pergunta.frente === "trafego" && ITENS_QUESTIONARIO[indice - 1].frente === "perfil";
+  const anterior = indice > 0 ? ITENS_QUESTIONARIO[indice - 1].frente : null;
+  const inicioTrafego = pergunta.frente === "trafego" && anterior === "perfil";
+  const inicioMomento = pergunta.frente === "momento" && anterior !== "momento";
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const avancoAgendado = useRef<number | undefined>(undefined);
 
@@ -44,9 +46,16 @@ export function Questionario({
         </p>
       )}
 
+      {inicioMomento && (
+        <p className="mt-5 animate-surgir rounded-2xl bg-amarelo/20 px-4 py-3 text-sm leading-relaxed">
+          <strong>Parte 3 · Seu momento.</strong> Três perguntas rápidas para a equipe entender o momento do
+          seu negócio. Elas não mudam a sua nota, e você pode escolher “Prefiro não dizer”.
+        </p>
+      )}
+
       <Cartao className="mt-5 animate-surgir" key={pergunta.id}>
         <p className="text-xs font-bold uppercase tracking-wider text-cinza-texto">
-          {pergunta.frente === "perfil" ? "Perfil" : "Tráfego pago"} · Pergunta {pergunta.numero} ·{" "}
+          {pergunta.frente === "perfil" ? "Perfil" : pergunta.frente === "trafego" ? "Tráfego pago" : "Seu momento"} · Pergunta {pergunta.numero} ·{" "}
           {pergunta.titulo}
         </p>
         <h1

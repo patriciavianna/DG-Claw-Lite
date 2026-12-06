@@ -3,7 +3,9 @@ import { Download, Eye, MessageSquare, RefreshCw, Search } from "lucide-react";
 import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao, Carregando } from "../components/ui";
 import { baixarArquivo, gerarCsv } from "../lib/csv";
-import { PERGUNTAS, PERGUNTAS_TRAFEGO, ROTULO_INTERESSE, perguntaPorId } from "../lib/diagnostico";
+import {
+  PERGUNTAS, PERGUNTAS_TRAFEGO, ROTULO_FATURAMENTO, ROTULO_INTERESSE, ROTULO_INVESTIMENTO, ROTULO_PREFERENCIA, perguntaPorId,
+} from "../lib/diagnostico";
 import {
   ABORDAGEM_CURTA,
   ABORDAGEM_ROTULO,
@@ -35,6 +37,7 @@ interface Filtros {
   diagnostico: "" | "concluido" | "pendente";
   frente: string;
   interesse: "" | "sim" | "depois" | "nao";
+  momento: "" | "alto" | "individual" | "fazer_por_mim" | "sozinho";
   soQualificados: boolean;
   soAutorizados: boolean;
   agruparRecadastros: boolean;
@@ -53,6 +56,7 @@ const FILTROS_INICIAIS: Filtros = {
   diagnostico: "",
   frente: "",
   interesse: "",
+  momento: "",
   soQualificados: false,
   soAutorizados: false,
   agruparRecadastros: true,
@@ -224,6 +228,8 @@ export function Leads({ admin }: { admin: Admin }) {
         if (ate && criado > ate) return false;
         if (filtros.frente && l.abordagem !== filtros.frente) return false;
         if (filtros.interesse && l.interesse_trafego !== filtros.interesse) return false;
+        if (filtros.momento === "alto" && !l.potencial_alto) return false;
+        if (filtros.momento && filtros.momento !== "alto" && l.preferencia !== filtros.momento) return false;
         if (filtros.retorno === "hoje" && !(l.retorno_em && l.retorno_em.slice(0, 10) <= hoje)) return false;
         if (filtros.retorno === "sem" && l.retorno_em) return false;
         if (filtros.responsavel === "eu" && l.responsavel !== admin.email) return false;
@@ -245,6 +251,7 @@ export function Leads({ admin }: { admin: Admin }) {
       matriculas: unicos((l) => l.status === "matriculado"),
       pedidos: unicos((l) => !!l.contato_solicitado_em),
       queremTrafego: unicos((l) => l.interesse_trafego === "sim"),
+      potencialAlto: unicos((l) => !!l.potencial_alto),
       retornos: filtrados.filter((l) => l.retorno_em && l.retorno_em.slice(0, 10) <= hojeISO() && l.status !== "matriculado").length,
     };
   }, [filtrados]);
@@ -265,7 +272,7 @@ export function Leads({ admin }: { admin: Admin }) {
       "id", "cadastro", "nome", "whatsapp", "email", "instagram", "negocio", "nicho",
       "status", "diagnostico_concluido_em", "pontos", "percentual", "categoria", "prioridades",
       "pontos_trafego", "percentual_trafego", "categoria_trafego", "prioridades_trafego", "quer_aprender_trafego",
-      "frente_prioritaria",
+      "frente_prioritaria", "faturamento", "investimento_divulgacao", "preferencia", "potencial_alto",
       ...PERGUNTAS.map((p) => `p${p.numero}_${p.id}`),
       ...PERGUNTAS_TRAFEGO.map((p) => `p${p.numero}_${p.id}`),
       "qualificado", "pediu_conversa_em", "clicou_mentoria_em", "retorno_em", "responsavel", "autoriza_mensagens", "canal_whatsapp", "canal_email",
@@ -282,6 +289,8 @@ export function Leads({ admin }: { admin: Admin }) {
       (l.prioridades_trafego ?? []).map((id) => perguntaPorId(id)?.titulo ?? id).join(" | "),
       l.interesse_trafego ? ROTULO_INTERESSE[l.interesse_trafego] : "",
       l.abordagem ? ABORDAGEM_ROTULO[l.abordagem] : "",
+      l.faturamento ? ROTULO_FATURAMENTO[l.faturamento] : "", l.investimento ? ROTULO_INVESTIMENTO[l.investimento] : "",
+      l.preferencia ? ROTULO_PREFERENCIA[l.preferencia] : "", l.potencial_alto ? "sim" : "",
       ...PERGUNTAS.map((p) => l.respostas?.[p.id] ?? ""),
       ...PERGUNTAS_TRAFEGO.map((p) => l.respostas_trafego?.[p.id] ?? ""),
       l.qualificado ? "sim" : "não", l.contato_solicitado_em, l.clicou_mentoria_em ?? "", l.retorno_em?.slice(0, 10) ?? "", l.responsavel,
@@ -318,12 +327,13 @@ export function Leads({ admin }: { admin: Admin }) {
 
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Indicador rotulo="Cadastros" valor={indicadores.cadastros} />
         <Indicador rotulo="Diagnósticos concluídos" valor={indicadores.concluidos} />
         <Indicador rotulo="Leads qualificados" valor={indicadores.qualificados} destaque />
         <Indicador rotulo="Pedidos de conversa" valor={indicadores.pedidos} />
         <Indicador rotulo="Querem aprender tráfego" valor={indicadores.queremTrafego} />
+        <Indicador rotulo="Potencial alto" valor={indicadores.potencialAlto} />
         <Indicador rotulo="Retornos para hoje" valor={indicadores.retornos} />
         <Indicador rotulo="Matrículas" valor={indicadores.matriculas} />
       </div>
@@ -378,6 +388,13 @@ export function Leads({ admin }: { admin: Admin }) {
             <option value="sim">Quer aprender tráfego</option>
             <option value="depois">Mais para frente</option>
             <option value="nao">Agora não</option>
+          </select>
+          <select aria-label="Momento do negócio" value={filtros.momento} onChange={(e) => f("momento", e.target.value as Filtros["momento"])} className={campo}>
+            <option value="">Momento: todos</option>
+            <option value="alto">Potencial alto</option>
+            <option value="individual">Quer acompanhamento individual</option>
+            <option value="fazer_por_mim">Quer que façam por ele(a)</option>
+            <option value="sozinho">Quer aprender e fazer</option>
           </select>
           <select aria-label="Data de retorno" value={filtros.retorno} onChange={(e) => f("retorno", e.target.value as Filtros["retorno"])} className={campo}>
             <option value="">Retorno: todos</option>
@@ -475,6 +492,7 @@ export function Leads({ admin }: { admin: Admin }) {
                           <p className="text-xs text-cinza-texto">{CATEGORIA_ROTULO[l.categoria ?? ""]}</p>
                           {l.abordagem && <p className="text-xs font-semibold">Prioridade: {ABORDAGEM_CURTA[l.abordagem]}</p>}
                           {l.interesse_trafego === "sim" && <p className="text-xs text-emerald-700">quer aprender tráfego</p>}
+                          {l.potencial_alto && <span className="mr-1 mt-0.5 inline-block rounded bg-preto px-1.5 py-0.5 text-xs font-bold text-amarelo">potencial alto</span>}
                           {l.qualificado && <span className="mt-0.5 inline-block rounded bg-amarelo px-1.5 py-0.5 text-xs font-bold">qualificado</span>}
                         </>
                       ) : (
@@ -528,6 +546,7 @@ export function Leads({ admin }: { admin: Admin }) {
                   {l.qualificado && <span className="rounded bg-amarelo px-1.5 py-0.5 text-xs font-bold">qualificado</span>}
                   {l.abordagem && <span className="text-xs font-semibold">{ABORDAGEM_CURTA[l.abordagem]}</span>}
                   {l.interesse_trafego === "sim" && <span className="text-xs text-emerald-700">quer aprender tráfego</span>}
+                  {l.potencial_alto && <span className="rounded bg-preto px-1.5 py-0.5 text-xs font-bold text-amarelo">potencial alto</span>}
                   <span className="text-xs text-cinza-texto">{l.origem}</span>
                 </div>
                 <div className="mt-3 flex gap-2">
