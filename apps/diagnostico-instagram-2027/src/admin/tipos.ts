@@ -1,6 +1,6 @@
 import type { Faturamento, Interesse, Investimento, PerguntaId, Preferencia, TrafegoId, Valor } from "../lib/diagnostico";
 
-export type Status = "novo" | "contatado" | "interessado" | "reuniao_solicitada" | "matriculado";
+export type Status = "novo" | "contatado" | "interessado" | "reuniao_solicitada" | "matriculado" | "recusado";
 
 export const STATUS: { id: Status; rotulo: string; cor: string }[] = [
   { id: "novo", rotulo: "Novo", cor: "bg-sky-100 text-sky-900" },
@@ -8,6 +8,7 @@ export const STATUS: { id: Status; rotulo: string; cor: string }[] = [
   { id: "interessado", rotulo: "Interessado", cor: "bg-amber-100 text-amber-900" },
   { id: "reuniao_solicitada", rotulo: "Reunião solicitada", cor: "bg-orange-100 text-orange-900" },
   { id: "matriculado", rotulo: "Matriculado", cor: "bg-emerald-100 text-emerald-900" },
+  { id: "recusado", rotulo: "Recusado", cor: "bg-rose-100 text-rose-900" },
 ];
 
 export const rotuloStatus = (s: Status) => STATUS.find((x) => x.id === s)?.rotulo ?? s;
@@ -92,6 +93,7 @@ export interface Lead {
   potencial_alto: boolean | null;
   /** E-mail de quem cadastrou à mão pelo painel (null = veio pelo diagnóstico). */
   cadastrado_por: string | null;
+  recusado_em: string | null;
 }
 
 export const dataHora = (iso: string | null) =>

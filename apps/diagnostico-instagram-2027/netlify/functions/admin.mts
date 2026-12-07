@@ -8,7 +8,7 @@ import { ehPapel, emailsPrincipais, exigirAdmin, papelDe, type Acao } from "../l
 import { ErroHttp, erro, json, lerJson, origemValida, texto, tratarErro } from "../lib/http.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STATUS = ["novo", "contatado", "interessado", "reuniao_solicitada", "matriculado"];
+const STATUS = ["novo", "contatado", "interessado", "reuniao_solicitada", "matriculado", "recusado"];
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function descreverUsuario(u: User) {

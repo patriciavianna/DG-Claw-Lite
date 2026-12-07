@@ -199,6 +199,9 @@ não aparece. No site publicado esse aviso não aparece.
   autoriza). Fica registrado quem cadastrou (`cadastrado_por`, também no histórico e no CSV).
 - **Status:** novo → contatado → interessado → reunião solicitada → matriculado. O pedido
   de conversa muda o status sozinho. Cada mudança fica no histórico, com data e autora.
+  O status **recusado** marca quem disse não: o banco grava sozinho a data da recusa
+  (coluna `recusado_em`, aparece como “recusou em” na lista, no detalhe e no CSV) e a
+  apaga se o lead mudar de status depois. Recusados não entram na contagem de retornos.
 - **Recadastros:** o mesmo WhatsApp cadastrado de novo fica ligado ao primeiro;
   “Agrupar recadastros” mostra só o mais recente.
 - **Autorização de mensagens:** só o próprio empreendedor autoriza (no cadastro). O painel

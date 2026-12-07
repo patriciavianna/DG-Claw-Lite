@@ -215,6 +215,28 @@ begin
   delete from leads where id = v_id;
 end $$;
 
+-- 5e. Status "Recusado": data gravada pelo banco, histórico com autor, data some se sair do status
+do $$
+declare v_id uuid; v_data timestamptz;
+begin
+  select (valor->>'id')::uuid into v_id from ctx where chave = 'lead';
+  perform admin_atualizar_lead(v_id, 'dona@exemplo.com', 'recusado', null, false, false);
+  select recusado_em into v_data from vw_leads where id = v_id;
+  if v_data is null or v_data < now() - interval '1 minute' then raise exception 'recusa sem data'; end if;
+  if not exists (select 1 from historico_lead where lead_id = v_id and evento = 'status' and para = 'recusado' and alterado_por = 'dona@exemplo.com') then
+    raise exception 'recusa sem histórico';
+  end if;
+  -- mudar só a observação não mexe na data da recusa
+  perform admin_atualizar_lead(v_id, 'dona@exemplo.com', null, 'Disse que não é o momento', true, false);
+  if (select recusado_em from leads where id = v_id) is distinct from v_data then raise exception 'data da recusa mudou sem mudar status'; end if;
+  perform admin_atualizar_lead(v_id, 'dona@exemplo.com', 'matriculado', null, false, false);
+  if (select recusado_em from leads where id = v_id) is not null then raise exception 'data da recusa ficou após mudar status'; end if;
+  v_id := admin_criar_lead('dona@exemplo.com', 'Recusou Direto', '+55 21 99611-0000', null, null,
+    null, null, null, 'recusado', null, null, null);
+  if (select recusado_em from leads where id = v_id) is null then raise exception 'cadastro manual recusado sem data'; end if;
+  delete from leads where id = v_id;
+end $$;
+
 -- 6. Retenção
 update leads set criado_em = now() - interval '25 months';
 do $$

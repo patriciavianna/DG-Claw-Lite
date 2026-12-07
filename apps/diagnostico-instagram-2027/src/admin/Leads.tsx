@@ -254,17 +254,19 @@ export function Leads({ admin }: { admin: Admin }) {
       pedidos: unicos((l) => !!l.contato_solicitado_em),
       queremTrafego: unicos((l) => l.interesse_trafego === "sim"),
       potencialAlto: unicos((l) => !!l.potencial_alto),
-      retornos: filtrados.filter((l) => l.retorno_em && l.retorno_em.slice(0, 10) <= hojeISO() && l.status !== "matriculado").length,
+      retornos: filtrados.filter((l) => l.retorno_em && l.retorno_em.slice(0, 10) <= hojeISO() && l.status !== "matriculado" && l.status !== "recusado").length,
     };
   }, [filtrados]);
 
   const mudarStatus = async (lead: Lead, status: Status) => {
     const anterior = lead.status;
-    setLeads((ls) => ls?.map((l) => (l.id === lead.id ? { ...l, status } : l)) ?? null);
+    const recusadoAntes = lead.recusado_em;
+    const recusadoEm = status === "recusado" ? (anterior === "recusado" ? recusadoAntes : new Date().toISOString()) : null;
+    setLeads((ls) => ls?.map((l) => (l.id === lead.id ? { ...l, status, recusado_em: recusadoEm } : l)) ?? null);
     try {
       await chamarApi(`/api/admin/leads/${lead.id}`, { metodo: "PATCH", corpo: { status } });
     } catch (e) {
-      setLeads((ls) => ls?.map((l) => (l.id === lead.id ? { ...l, status: anterior } : l)) ?? null);
+      setLeads((ls) => ls?.map((l) => (l.id === lead.id ? { ...l, status: anterior, recusado_em: recusadoAntes } : l)) ?? null);
       setErro(`Não foi possível alterar o status de ${lead.nome}. ${mensagemDeErro(e)}`);
     }
   };
@@ -277,7 +279,7 @@ export function Leads({ admin }: { admin: Admin }) {
       "frente_prioritaria", "faturamento", "investimento_divulgacao", "preferencia", "potencial_alto",
       ...PERGUNTAS.map((p) => `p${p.numero}_${p.id}`),
       ...PERGUNTAS_TRAFEGO.map((p) => `p${p.numero}_${p.id}`),
-      "cadastrado_por", "qualificado", "pediu_conversa_em", "clicou_mentoria_em", "retorno_em", "responsavel", "autoriza_mensagens", "canal_whatsapp", "canal_email",
+      "recusado_em", "cadastrado_por", "qualificado", "pediu_conversa_em", "clicou_mentoria_em", "retorno_em", "responsavel", "autoriza_mensagens", "canal_whatsapp", "canal_email",
       "autorizacao_em", "autorizacao_revogada_em", "versao_aviso", "ciencia_aviso_em",
       "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "referrer", "observacoes",
     ];
@@ -295,7 +297,7 @@ export function Leads({ admin }: { admin: Admin }) {
       l.preferencia ? ROTULO_PREFERENCIA[l.preferencia] : "", l.potencial_alto ? "sim" : "",
       ...PERGUNTAS.map((p) => l.respostas?.[p.id] ?? ""),
       ...PERGUNTAS_TRAFEGO.map((p) => l.respostas_trafego?.[p.id] ?? ""),
-      l.cadastrado_por ?? "", l.qualificado ? "sim" : "não", l.contato_solicitado_em, l.clicou_mentoria_em ?? "", l.retorno_em?.slice(0, 10) ?? "", l.responsavel,
+      l.recusado_em ?? "", l.cadastrado_por ?? "", l.qualificado ? "sim" : "não", l.contato_solicitado_em, l.clicou_mentoria_em ?? "", l.retorno_em?.slice(0, 10) ?? "", l.responsavel,
       l.autoriza_mensagens ? "sim" : "não", l.canal_whatsapp ? "sim" : "não", l.canal_email ? "sim" : "não",
       l.autoriza_mensagens_em, l.mensagens_revogadas_em, l.versao_aviso, l.aviso_privacidade_em,
       l.utm_source, l.utm_medium, l.utm_campaign, l.utm_content, l.utm_term, l.referrer, l.observacoes,
@@ -515,6 +517,7 @@ export function Leads({ admin }: { admin: Admin }) {
                     </td>
                     <td className="px-4 py-3">
                       <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} somenteLeitura={!podeAtender(papel)} />
+                      {l.status === "recusado" && l.recusado_em && <p className="mt-1 text-xs font-semibold text-rose-700">recusou em {dataCurta(l.recusado_em)}</p>}
                       {l.contato_solicitado_em && <p className="mt-1 text-xs text-orange-700">pediu conversa</p>}
                       {l.clicou_mentoria_em && <p className="mt-1 text-xs text-sky-700">clicou na mentoria</p>}
                       {l.retorno_em && (
@@ -553,6 +556,7 @@ export function Leads({ admin }: { admin: Admin }) {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <SeletorStatus lead={l} aoMudar={(s) => mudarStatus(l, s)} somenteLeitura={!podeAtender(papel)} />
+                  {l.status === "recusado" && l.recusado_em && <span className="text-xs font-semibold text-rose-700">recusou em {dataCurta(l.recusado_em)}</span>}
                   {l.qualificado && <span className="rounded bg-amarelo px-1.5 py-0.5 text-xs font-bold">qualificado</span>}
                   {l.abordagem && <span className="text-xs font-semibold">{ABORDAGEM_CURTA[l.abordagem]}</span>}
                   {l.interesse_trafego === "sim" && <span className="text-xs text-emerald-700">quer aprender tráfego</span>}
