@@ -197,9 +197,13 @@ export function LeadDetalhe({
               </a>
             </Linha>
             <Linha rotulo="Instagram">
-              <a href={linkInstagram(lead.instagram)} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2">
-                @{lead.instagram}
-              </a>
+              {lead.instagram ? (
+                <a href={linkInstagram(lead.instagram)} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2">
+                  @{lead.instagram}
+                </a>
+              ) : (
+                "não informado"
+              )}
             </Linha>
             <Linha rotulo="E-mail">{lead.email ?? "não informado"}</Linha>
             <Linha rotulo="Negócio">{lead.negocio ?? "—"}</Linha>
@@ -307,7 +311,11 @@ export function LeadDetalhe({
         <section className="rounded-2xl bg-branco p-4">
           <h3 className="mb-2 font-bold">Privacidade e autorização</h3>
           <dl>
-            <Linha rotulo="Ciência do aviso">{dataHora(lead.aviso_privacidade_em)} · versão {lead.versao_aviso}</Linha>
+            <Linha rotulo="Ciência do aviso">
+              {lead.cadastrado_por
+                ? `Cadastro manual por ${lead.cadastrado_por} (a pessoa não passou pelo site)`
+                : `${dataHora(lead.aviso_privacidade_em)} · versão ${lead.versao_aviso}`}
+            </Linha>
             <Linha rotulo="Mensagens">
               {lead.autoriza_mensagens
                 ? `Autorizou em ${dataHora(lead.autoriza_mensagens_em)} — ${[lead.canal_whatsapp && "WhatsApp", lead.canal_email && "e-mail"].filter(Boolean).join(" e ")}`

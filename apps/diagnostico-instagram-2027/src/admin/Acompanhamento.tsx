@@ -78,8 +78,9 @@ export function Acompanhamento({
         />
         {semAutorizacao && (
           <Aviso tipo="alerta" className="mt-2">
-            Este lead não autorizou mensagens comerciais nem pediu contato. Use só para assuntos do
-            próprio diagnóstico.
+            {lead.cadastrado_por
+              ? "Cadastro manual: a pessoa não autorizou mensagens pelo site. Continue a conversa que já existe e respeite se ela pedir para parar."
+              : "Este lead não autorizou mensagens comerciais nem pediu contato. Use só para assuntos do próprio diagnóstico."}
           </Aviso>
         )}
         <Botao className="mt-2" onClick={abrirWhatsapp} icone={<MessageCircle className="size-4" aria-hidden />}>

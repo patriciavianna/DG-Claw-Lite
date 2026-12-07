@@ -17,6 +17,8 @@ export function mensagemPronta(lead: Lead, remetente: string | null): string {
   const primeiro = lead.nome.trim().split(/\s+/)[0];
   const quem = remetente ? `Aqui é ${remetente.trim().split(/\s+/)[0]}, da` : "Aqui é a equipe da";
   const abertura = `Oi, ${primeiro}! ${quem} mentoria Divulgação em Mãos.`;
+  if (lead.cadastrado_por)
+    return `${abertura} Fizemos um diagnóstico gratuito que mostra o que ajustar no Instagram e nos anúncios do seu negócio, leva poucos minutos: https://diagnostico2027-divulgacaoemmaos.netlify.app/?utm_source=whatsapp&utm_medium=cadastro_manual. Quer fazer?`;
   if (!lead.diagnostico_concluido)
     return `${abertura} Vi que você começou o Diagnóstico Instagram 2027, mas não chegou ao resultado. Quer ajuda para concluir?`;
   const pediu = lead.contato_solicitado_em ? " e pediu para conversar com a equipe" : "";

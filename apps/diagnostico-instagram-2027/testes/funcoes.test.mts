@@ -215,6 +215,24 @@ await caso("eventos: diagnóstico, página de vendas (com CORS) e bloqueios", as
   const lead = (await chamar(adminFn, "GET", "/api/admin/leads")).dados.find((l: { id: string }) => l.id === sessao.leadId);
   assert.ok(lead.clicou_mentoria_em);
 });
+await caso("cadastro manual: atendimento cadastra, consulta não; sem aviso nem autorização", async () => {
+  const antes = g.netlifyIdentityContext;
+  const novo = { nome: "Maurício Móveis", whatsapp: "+55 21 99611-2570", negocio: "Móveis Inteligentes", segmento: "Móveis planejados",
+    origem: "Empresários SA", status: "contatado", observacoes: "Indicação", responsavel: "dona@exemplo.com", retornoEm: "2026-12-10" };
+  logar("leitora@exemplo.com", ["consulta"]);
+  assert.equal((await chamar(adminFn, "POST", "/api/admin/leads", novo)).status, 403);
+  logar("atende@exemplo.com", ["atendimento"]);
+  assert.equal((await chamar(adminFn, "POST", "/api/admin/leads", { ...novo, whatsapp: "123" })).status, 400);
+  const r = await chamar(adminFn, "POST", "/api/admin/leads", novo);
+  assert.equal(r.status, 201);
+  assert.equal(r.dados.cadastrado_por, "atende@exemplo.com");
+  assert.equal(r.dados.origem, "Empresários SA");
+  assert.equal(r.dados.aviso_privacidade_em, null);
+  assert.equal(r.dados.autoriza_mensagens, false);
+  assert.equal(r.dados.retorno_em.slice(0, 10), "2026-12-10");
+  g.netlifyIdentityContext = antes;
+  assert.equal((await chamar(adminFn, "DELETE", `/api/admin/leads/${r.dados.id}`)).status, 200);
+});
 await caso("resumo diário: só com a chave, só números", async () => {
   const pedir = (chave?: string) => resumo(new Request(SITE + "/api/resumo", { headers: chave ? { Authorization: `Bearer ${chave}` } : {} }));
   delete process.env.RESUMO_TOKEN;

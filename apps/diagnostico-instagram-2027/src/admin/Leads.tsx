@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, Eye, MessageSquare, RefreshCw, Search } from "lucide-react";
+import { Download, Eye, MessageSquare, RefreshCw, Search, UserPlus } from "lucide-react";
 import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao, Carregando } from "../components/ui";
 import { baixarArquivo, gerarCsv } from "../lib/csv";
@@ -21,6 +21,7 @@ import {
   type Status,
 } from "./tipos";
 import { LeadDetalhe } from "./LeadDetalhe";
+import { NovoLead } from "./NovoLead";
 import { podeAtender } from "./permissoes";
 import type { Admin } from "./AdminApp";
 import type { Pessoa } from "./Acompanhamento";
@@ -160,6 +161,7 @@ export function Leads({ admin }: { admin: Admin }) {
   const [erro, setErro] = useState("");
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIAIS);
   const [aberto, setAberto] = useState<Lead | null>(null);
+  const [novo, setNovo] = useState(false);
   const [atualizando, setAtualizando] = useState(false);
 
   const recarregar = useCallback(async () => {
@@ -212,7 +214,7 @@ export function Leads({ admin }: { admin: Admin }) {
     return lista
       .filter((l) => {
         if (busca) {
-          const alvo = normalizar(`${l.nome} ${l.instagram} ${l.negocio ?? ""} ${l.email ?? ""}`);
+          const alvo = normalizar(`${l.nome} ${l.instagram ?? ""} ${l.negocio ?? ""} ${l.email ?? ""}`);
           const porTelefone = buscaDigitos.length >= 4 && l.whatsapp.includes(buscaDigitos);
           if (!alvo.includes(busca) && !porTelefone) return false;
         }
@@ -275,7 +277,7 @@ export function Leads({ admin }: { admin: Admin }) {
       "frente_prioritaria", "faturamento", "investimento_divulgacao", "preferencia", "potencial_alto",
       ...PERGUNTAS.map((p) => `p${p.numero}_${p.id}`),
       ...PERGUNTAS_TRAFEGO.map((p) => `p${p.numero}_${p.id}`),
-      "qualificado", "pediu_conversa_em", "clicou_mentoria_em", "retorno_em", "responsavel", "autoriza_mensagens", "canal_whatsapp", "canal_email",
+      "cadastrado_por", "qualificado", "pediu_conversa_em", "clicou_mentoria_em", "retorno_em", "responsavel", "autoriza_mensagens", "canal_whatsapp", "canal_email",
       "autorizacao_em", "autorizacao_revogada_em", "versao_aviso", "ciencia_aviso_em",
       "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "referrer", "observacoes",
     ];
@@ -293,7 +295,7 @@ export function Leads({ admin }: { admin: Admin }) {
       l.preferencia ? ROTULO_PREFERENCIA[l.preferencia] : "", l.potencial_alto ? "sim" : "",
       ...PERGUNTAS.map((p) => l.respostas?.[p.id] ?? ""),
       ...PERGUNTAS_TRAFEGO.map((p) => l.respostas_trafego?.[p.id] ?? ""),
-      l.qualificado ? "sim" : "não", l.contato_solicitado_em, l.clicou_mentoria_em ?? "", l.retorno_em?.slice(0, 10) ?? "", l.responsavel,
+      l.cadastrado_por ?? "", l.qualificado ? "sim" : "não", l.contato_solicitado_em, l.clicou_mentoria_em ?? "", l.retorno_em?.slice(0, 10) ?? "", l.responsavel,
       l.autoriza_mensagens ? "sim" : "não", l.canal_whatsapp ? "sim" : "não", l.canal_email ? "sim" : "não",
       l.autoriza_mensagens_em, l.mensagens_revogadas_em, l.versao_aviso, l.aviso_privacidade_em,
       l.utm_source, l.utm_medium, l.utm_campaign, l.utm_content, l.utm_term, l.referrer, l.observacoes,
@@ -319,6 +321,11 @@ export function Leads({ admin }: { admin: Admin }) {
           <Botao variante="fantasma" onClick={recarregar} carregando={atualizando} icone={<RefreshCw className="size-4" aria-hidden />}>
             Atualizar
           </Botao>
+          {podeAtender(papel) && (
+            <Botao onClick={() => setNovo(true)} icone={<UserPlus className="size-4" aria-hidden />}>
+              Adicionar lead
+            </Botao>
+          )}
           <Botao variante="escuro" onClick={exportar} disabled={!filtrados.length} icone={<Download className="size-4" aria-hidden />}>
             Exportar CSV
           </Botao>
@@ -471,9 +478,12 @@ export function Leads({ admin }: { admin: Admin }) {
                       <a href={podeAtender(papel) ? linkWhatsappComTexto(l.whatsapp, mensagemPronta(l, admin.nome)) : linkWhatsapp(l.whatsapp)} target="_blank" rel="noopener noreferrer" className="block font-medium hover:underline">
                         {formatarWhatsapp(l.whatsapp)}
                       </a>
-                      <a href={linkInstagram(l.instagram)} target="_blank" rel="noopener noreferrer" className="block text-xs text-cinza-texto hover:underline">
-                        @{l.instagram}
-                      </a>
+                      {l.instagram && (
+                        <a href={linkInstagram(l.instagram)} target="_blank" rel="noopener noreferrer" className="block text-xs text-cinza-texto hover:underline">
+                          @{l.instagram}
+                        </a>
+                      )}
+                      {l.cadastrado_por && <span className="block text-xs text-cinza-texto">cadastro manual</span>}
                       {l.autoriza_mensagens && (
                         <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-emerald-700">
                           <MessageSquare className="size-3" aria-hidden /> autoriza mensagens
@@ -532,7 +542,7 @@ export function Leads({ admin }: { admin: Admin }) {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold">{l.nome}</p>
-                    <p className="text-xs text-cinza-texto">@{l.instagram} · {dataHora(l.criado_em)}</p>
+                    <p className="text-xs text-cinza-texto">{l.instagram ? `@${l.instagram}` : "cadastro manual"} · {dataHora(l.criado_em)}</p>
                   </div>
                   <span className="font-titulo text-xl font-extrabold">
                     {l.diagnostico_concluido ? `${l.percentual}%` : "—"}
@@ -560,6 +570,15 @@ export function Leads({ admin }: { admin: Admin }) {
             ))}
           </ul>
         </>
+      )}
+
+      {novo && (
+        <NovoLead
+          admin={admin}
+          pessoas={pessoas}
+          aoFechar={() => setNovo(false)}
+          aoCriar={(lead) => setLeads((ls) => [lead, ...(ls ?? [])])}
+        />
       )}
 
       {aberto && (

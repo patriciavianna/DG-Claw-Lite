@@ -43,12 +43,12 @@ export interface Lead {
   id: string;
   nome: string;
   whatsapp: string;
-  instagram: string;
+  instagram: string | null;
   email: string | null;
   negocio: string | null;
   segmento: string | null;
   cadastro_original_id: string | null;
-  aviso_privacidade_em: string;
+  aviso_privacidade_em: string | null;
   versao_aviso: string;
   autoriza_mensagens: boolean;
   canal_whatsapp: boolean;
@@ -90,6 +90,8 @@ export interface Lead {
   investimento: Investimento | null;
   preferencia: Preferencia | null;
   potencial_alto: boolean | null;
+  /** E-mail de quem cadastrou à mão pelo painel (null = veio pelo diagnóstico). */
+  cadastrado_por: string | null;
 }
 
 export const dataHora = (iso: string | null) =>

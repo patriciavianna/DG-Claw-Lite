@@ -44,7 +44,7 @@ export default async (req: Request) => {
     // Nível exigido por rota (conferido aqui, no servidor, não só na tela)
     const acao: Acao =
       recurso === "usuarios" ? (m === "GET" ? "administrar" : "equipe")
-      : recurso === "leads" && m === "PATCH" ? "atender"
+      : recurso === "leads" && (m === "PATCH" || m === "POST") ? "atender"
       : recurso === "leads" && m === "DELETE" ? "administrar"
       : (recurso === "config" && m !== "GET") || recurso === "retencao" ? "administrar"
       : "ver";
@@ -64,6 +64,26 @@ export default async (req: Request) => {
               where e.lead_id = v.id and e.tipo = 'clique_mentoria') as clicou_mentoria_em
           from vw_leads v order by v.criado_em desc limit 50000`;
         return json(linhas);
+      }
+      if (!id && m === "POST") {
+        // Cadastro manual (indicação, grupo de empresários, WhatsApp): sem diagnóstico,
+        // sem ciência do aviso e sem autorização de mensagens. Fica registrado quem cadastrou.
+        const corpo = await lerJson(req);
+        const status = texto(corpo.status, 30) || "novo";
+        if (!STATUS.includes(status)) return erro("Status inválido.", 400);
+        const retorno = texto(corpo.retornoEm, 10) || null;
+        if (retorno !== null && !/^\d{4}-\d{2}-\d{2}$/.test(retorno)) return erro("Data de retorno inválida.", 400);
+        const responsavel = (texto(corpo.responsavel, 254) ?? "").trim().toLowerCase() || null;
+        if (responsavel !== null && !EMAIL.test(responsavel)) return erro("Responsável inválido.", 400);
+        const [linha] = await db.sql<{ id: string }>`
+          select admin_criar_lead(
+            ${eu.email}, ${texto(corpo.nome, 200)}, ${texto(corpo.whatsapp, 30)}, ${texto(corpo.instagram, 100)},
+            ${texto(corpo.email, 254)}, ${texto(corpo.negocio, 120)}, ${texto(corpo.segmento, 120)},
+            ${texto(corpo.origem, 100)}, ${status}, ${texto(corpo.observacoes, 5000)},
+            ${responsavel}, ${retorno}::date) as id`;
+        console.log(`Lead ${linha.id} cadastrado manualmente por ${eu.email}`);
+        const [lead] = await db.sql`select v.*, null as clicou_mentoria_em from vw_leads v where v.id = ${linha.id}::uuid`;
+        return json(lead, 201);
       }
       if (!id || !UUID.test(id)) return erro("Lead inválido.", 400);
 

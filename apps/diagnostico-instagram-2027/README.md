@@ -193,6 +193,10 @@ não aparece. No site publicado esse aviso não aparece.
   acompanhamento individual ou que façam por ele). Selo **potencial alto** = fatura R$ 15 mil
   ou mais **e** quer acompanhamento individual ou que façam por ele. Aparece no indicador,
   no filtro “Momento”, na ficha, no CSV e na aba Métricas (“O público pode investir?”).
+- **Adicionar lead** (botão na aba Leads; níveis Principal, Administradora e Atendimento): para
+  contatos que chegaram por fora do diagnóstico. O lead fica marcado como “cadastro manual”,
+  sem diagnóstico, sem ciência do aviso e sem autorização de mensagens (só a própria pessoa
+  autoriza). Fica registrado quem cadastrou (`cadastrado_por`, também no histórico e no CSV).
 - **Status:** novo → contatado → interessado → reunião solicitada → matriculado. O pedido
   de conversa muda o status sozinho. Cada mudança fica no histórico, com data e autora.
 - **Recadastros:** o mesmo WhatsApp cadastrado de novo fica ligado ao primeiro;

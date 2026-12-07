@@ -193,6 +193,28 @@ begin
   end if;
 end $$;
 
+-- 5d. Cadastro manual pelo painel: sem ciência forjada, sem autorização, com autor e histórico
+do $$
+declare v_id uuid; l record;
+begin
+  v_id := admin_criar_lead('dona@exemplo.com', 'Maurício Móveis', '+55 21 99611-2570', null, null,
+    'Móveis Inteligentes', 'Móveis planejados', 'Empresários SA', 'contatado', 'Veio por indicação', 'dona@exemplo.com', current_date + 1);
+  select * into l from vw_leads where id = v_id;
+  if l.aviso_privacidade_em is not null or l.autoriza_mensagens or l.cadastrado_por <> 'dona@exemplo.com'
+     or l.origem <> 'Empresários SA' or l.status <> 'contatado' or l.instagram is not null or l.diagnostico_concluido then
+    raise exception 'cadastro manual errado: %', row_to_json(l);
+  end if;
+  if not exists (select 1 from historico_lead where lead_id = v_id and evento = 'cadastro_manual' and alterado_por = 'dona@exemplo.com') then
+    raise exception 'cadastro manual sem histórico';
+  end if;
+  begin perform admin_criar_lead('dona@exemplo.com', 'Fulano', '123', null, null, null, null, null, null, null, null, null);
+    raise exception 'WhatsApp inválido aceito'; exception when invalid_parameter_value then null; end;
+  -- o diagnóstico continua exigindo ciência do aviso e Instagram
+  begin insert into leads (nome, whatsapp, versao_aviso, token_hash) values ('Sem Aviso', '+5521999990000', 'x', 'x');
+    raise exception 'lead sem aviso e sem autor aceito'; exception when check_violation or not_null_violation then null; end;
+  delete from leads where id = v_id;
+end $$;
+
 -- 6. Retenção
 update leads set criado_em = now() - interval '25 months';
 do $$
