@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import publico from "../netlify/functions/publico.mts";
 import adminFn from "../netlify/functions/admin.mts";
 import retencao from "../netlify/functions/retencao.mts";
+import resumo from "../netlify/functions/resumo.mts";
 
 const SITE = "https://diagnostico.exemplo.com";
 const g = globalThis as Record<string, unknown>;
@@ -213,6 +214,19 @@ await caso("eventos: diagnóstico, página de vendas (com CORS) e bloqueios", as
   assert.equal(m.dados.vendas_compra, 1);
   const lead = (await chamar(adminFn, "GET", "/api/admin/leads")).dados.find((l: { id: string }) => l.id === sessao.leadId);
   assert.ok(lead.clicou_mentoria_em);
+});
+await caso("resumo diário: só com a chave, só números", async () => {
+  const pedir = (chave?: string) => resumo(new Request(SITE + "/api/resumo", { headers: chave ? { Authorization: `Bearer ${chave}` } : {} }));
+  delete process.env.RESUMO_TOKEN;
+  assert.equal((await pedir("qualquer")).status, 401); // sem a variável, a rota fica desligada
+  process.env.RESUMO_TOKEN = "k".repeat(40);
+  assert.equal((await pedir()).status, 401);
+  assert.equal((await pedir("x".repeat(40))).status, 401);
+  const r = await pedir("k".repeat(40));
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.ok(Number(d.leads_novos) >= 1);
+  assert.equal(JSON.stringify(d).includes("maria"), false); // nenhum dado pessoal
 });
 await caso("e-mail em ADMIN_PRINCIPAIS é principal", async () => {
   const r = await chamar(adminFn, "GET", "/api/admin/eu");
