@@ -227,6 +227,8 @@ await caso("resumo diário: só com a chave, só números", async () => {
   const d = await r.json();
   assert.ok(Number(d.leads_novos) >= 1);
   assert.equal(JSON.stringify(d).includes("maria"), false); // nenhum dado pessoal
+  assert.ok(Array.isArray(d.precisam) && Array.isArray(d.vieram) && Array.isArray(d.principais_origens));
+  assert.ok(d.vieram.some((v: { canal: string }) => ["pago", "organico", "direto"].includes(v.canal)));
 });
 await caso("e-mail em ADMIN_PRINCIPAIS é principal", async () => {
   const r = await chamar(adminFn, "GET", "/api/admin/eu");

@@ -28,8 +28,37 @@ export default async (req: Request) => {
         (select count(*) from vw_leads where contato_solicitado_em >= now() - interval '24 hours') as pedidos_conversa,
         (select count(*) from e where pagina = 'vendas' and tipo = 'visita')          as visitas_pagina_vendas,
         (select count(*) from e where tipo = 'clique_compra')                         as cliques_reservar_vaga,
-        (select count(distinct whatsapp) from vw_leads)                               as total_leads`;
-    return json({ periodo: "últimas 24 horas", ...r });
+        (select count(distinct whatsapp) from vw_leads)                               as total_leads,
+        (select count(distinct whatsapp) from l where interesse_trafego = 'sim')      as querem_aprender_trafego`;
+    // O que os leads novos precisam (frente prioritária) e de onde vieram (anúncio pago × orgânico × direto).
+    const precisam = await db.sql<{ frente: string; leads: number }>`
+      select abordagem as frente, count(distinct whatsapp) as leads
+      from vw_leads where criado_em >= now() - interval '24 hours' and abordagem is not null
+      group by 1 order by 2 desc`;
+    const vieram = await db.sql<{ canal: string; leads: number }>`
+      select case
+               when nullif(utm_source, '') is null then 'direto'
+               when coalesce(utm_medium, '') ~* '(impulsion|ads|cpc|pago|paid|anuncio|anúncio)' then 'pago'
+               else 'organico'
+             end as canal,
+             count(distinct whatsapp) as leads
+      from vw_leads where criado_em >= now() - interval '24 hours'
+      group by 1 order by 2 desc`;
+    const origens = await db.sql<{ origem: string; conteudo: string | null; leads: number }>`
+      select origem, nullif(coalesce(utm_content, utm_medium), '') as conteudo, count(distinct whatsapp) as leads
+      from vw_leads where criado_em >= now() - interval '24 hours'
+      group by 1, 2 order by 3 desc limit 5`;
+    return json({
+      periodo: "últimas 24 horas",
+      ...r,
+      // ambas = perfil + tráfego; organizacao = organizar o perfil (orgânico); trafego = aprender tráfego pago;
+      // otimizacao = as duas frentes já estão boas
+      precisam,
+      // pago = utm_medium de anúncio/impulsionado; organico = veio com UTM sem ser anúncio (Reels, bio, Stories,
+      // ManyChat, página de vendas); direto = sem UTM
+      vieram,
+      principais_origens: origens,
+    });
   } catch (e) {
     return tratarErro(e);
   }
