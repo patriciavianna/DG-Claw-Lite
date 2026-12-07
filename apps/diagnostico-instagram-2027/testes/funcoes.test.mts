@@ -240,6 +240,8 @@ await caso("resumo diário: só com a chave, só números", async () => {
   process.env.RESUMO_TOKEN = "k".repeat(40);
   assert.equal((await pedir()).status, 401);
   assert.equal((await pedir("x".repeat(40))).status, 401);
+  const viaCabecalho = await resumo(new Request(SITE + "/api/resumo", { headers: { "X-Resumo-Chave": "k".repeat(40), Authorization: "Bearer errada" } }));
+  assert.equal(viaCabecalho.status, 200); // cabeçalho próprio vale mesmo com outro Authorization
   const r = await pedir("k".repeat(40));
   assert.equal(r.status, 200);
   const d = await r.json();

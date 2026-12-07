@@ -6,11 +6,17 @@ import { timingSafeEqual } from "node:crypto";
 import { db } from "../lib/db.ts";
 import { erro, json, tratarErro } from "../lib/http.ts";
 
-function chaveConfere(req: Request): boolean {
-  const esperada = process.env.RESUMO_TOKEN ?? "";
-  const recebida = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+function igual(recebida: string, esperada: string): boolean {
   if (esperada.length < 32 || recebida.length !== esperada.length) return false;
   return timingSafeEqual(Buffer.from(recebida), Buffer.from(esperada));
+}
+
+/** A chave pode vir no cabeçalho "X-Resumo-Chave" (usado pela rotina diária) ou em "Authorization: Bearer". */
+function chaveConfere(req: Request): boolean {
+  const esperada = process.env.RESUMO_TOKEN ?? "";
+  const propria = (req.headers.get("X-Resumo-Chave") ?? "").trim();
+  const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  return igual(propria, esperada) || igual(bearer, esperada);
 }
 
 export default async (req: Request) => {
