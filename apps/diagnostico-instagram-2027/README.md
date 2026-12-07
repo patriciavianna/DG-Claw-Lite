@@ -218,6 +218,11 @@ não aparece. No site publicado esse aviso não aparece.
   | Consulta | ✅ | ❌ | ❌ | ❌ |
 
   As regras valem no servidor (`netlify/lib/auth.ts`), não só na tela.
+- **Dados da equipe:** nome, sobrenome, WhatsApp e e-mail de cada pessoa (no convite e em
+  “Editar dados”). Ficam no perfil do login (Netlify Identity), não na base de leads. A
+  principal edita os dados de todas; as demais só os próprios. Trocar o e-mail muda o login da
+  pessoa e leva junto os leads em que ela é responsável; o e-mail das principais definidas em
+  `ADMIN_PRINCIPAIS` e o próprio não mudam por ali.
 
 ---
 

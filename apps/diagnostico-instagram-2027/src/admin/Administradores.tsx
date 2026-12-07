@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { UserPlus } from "lucide-react";
+import { Pencil, UserPlus } from "lucide-react";
 import { requestPasswordRecovery } from "@netlify/identity";
 import { chamarApi, mensagemDeErro } from "../lib/servidor";
 import { Aviso, Botao, Campo, Carregando } from "../components/ui";
@@ -11,6 +11,9 @@ interface Usuaria {
   id: string;
   email: string;
   nome: string | null;
+  primeiroNome: string | null;
+  sobrenome: string | null;
+  whatsapp: string | null;
   papel: Papel | null;
   principalFixa: boolean;
   confirmado: boolean;
@@ -18,11 +21,67 @@ interface Usuaria {
   criadoEm: string | null;
 }
 
+// Nome e sobrenome separados; contas antigas só têm o nome completo.
+function partesDoNome(u: Usuaria) {
+  if (u.primeiroNome || u.sobrenome) return { nome: u.primeiroNome ?? "", sobrenome: u.sobrenome ?? "" };
+  const [primeiro = "", ...resto] = (u.nome ?? "").split(" ");
+  return { nome: primeiro, sobrenome: resto.join(" ") };
+}
+
+function formatarWhatsapp(w: string | null) {
+  if (!w) return "";
+  const d = w.replace(/\D/g, "");
+  const m = d.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : w;
+}
+
+function EditarPessoa({
+  u, podeTrocarEmail, aoSalvar, aoCancelar,
+}: {
+  u: Usuaria;
+  podeTrocarEmail: boolean;
+  aoSalvar: (dados: { nome: string; sobrenome: string; whatsapp: string; email?: string }) => Promise<boolean>;
+  aoCancelar: () => void;
+}) {
+  const inicial = partesDoNome(u);
+  const [nome, setNome] = useState(inicial.nome);
+  const [sobrenome, setSobrenome] = useState(inicial.sobrenome);
+  const [whatsapp, setWhatsapp] = useState(formatarWhatsapp(u.whatsapp));
+  const [email, setEmail] = useState(u.email);
+  const [salvando, setSalvando] = useState(false);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setSalvando(true);
+    const ok = await aoSalvar({ nome, sobrenome, whatsapp, ...(podeTrocarEmail ? { email: email.trim().toLowerCase() } : {}) });
+    setSalvando(false);
+    if (ok) aoCancelar();
+  };
+  return (
+    <form onSubmit={enviar} className="mt-3 w-full space-y-3 rounded-xl bg-cinza p-3" noValidate>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Campo id={`ed-nome-${u.id}`} rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="off" />
+        <Campo id={`ed-sobrenome-${u.id}`} rotulo="Sobrenome" value={sobrenome} onChange={(e) => setSobrenome(e.target.value)} autoComplete="off" />
+        <Campo id={`ed-whats-${u.id}`} rotulo="WhatsApp" type="tel" inputMode="tel" placeholder="(21) 99999-9999"
+          value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} autoComplete="off" />
+        <Campo id={`ed-email-${u.id}`} rotulo="E-mail (login)" type="email" value={email} disabled={!podeTrocarEmail}
+          onChange={(e) => setEmail(e.target.value)}
+          dica={podeTrocarEmail ? "Trocar o e-mail muda o login da pessoa." : "O e-mail de login desta conta não muda por aqui."} />
+      </div>
+      <div className="flex gap-2">
+        <Botao type="submit" carregando={salvando}>Salvar</Botao>
+        <Botao type="button" variante="fantasma" onClick={aoCancelar}>Cancelar</Botao>
+      </div>
+    </form>
+  );
+}
 
 export function Administradores({ admin }: { admin: Admin }) {
   const [lista, setLista] = useState<Usuaria[] | null>(null);
   const [email, setEmail] = useState("");
   const [nome, setNome] = useState("");
+  const [sobrenome, setSobrenome] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [editando, setEditando] = useState<string | null>(null);
   const [papel, setPapel] = useState<Papel>("atendimento");
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: "erro" | "sucesso" | "info"; texto: string } | null>(null);
@@ -66,7 +125,7 @@ export function Administradores({ admin }: { admin: Admin }) {
     try {
       const r = await chamarApi<{ jaExistia: boolean }>("/api/admin/usuarios", {
         metodo: "POST",
-        corpo: { email: alvo, nome: nome.trim(), papel },
+        corpo: { email: alvo, nome: nome.trim(), sobrenome: sobrenome.trim(), whatsapp: whatsapp.trim(), papel },
       });
       if (r.jaExistia) {
         setAviso({ tipo: "sucesso", texto: "Essa pessoa já tinha conta; o acesso ao painel foi liberado." });
@@ -80,6 +139,8 @@ export function Administradores({ admin }: { admin: Admin }) {
       }
       setEmail("");
       setNome("");
+      setSobrenome("");
+      setWhatsapp("");
       setPapel("atendimento");
       await carregar();
     } catch (err) {
@@ -113,6 +174,8 @@ export function Administradores({ admin }: { admin: Admin }) {
       <ul className="divide-y divide-cinza-borda rounded-2xl bg-branco">
         {comAcesso.map((u) => {
           const editavel = dona && !u.principalFixa && u.email !== admin.email;
+          const souEu = u.email === admin.email;
+          const podeEditarDados = dona || souEu;
           return (
             <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="min-w-0">
@@ -120,9 +183,17 @@ export function Administradores({ admin }: { admin: Admin }) {
                   {u.nome || u.email} {u.email === admin.email && <span className="text-xs text-cinza-texto">(você)</span>}
                 </p>
                 <p className="text-xs text-cinza-texto">
-                  {u.email} · {u.ultimoAcesso ? `último acesso ${dataHora(u.ultimoAcesso)}` : "ainda não entrou"}
+                  {u.email}
+                  {u.whatsapp && <> · WhatsApp {formatarWhatsapp(u.whatsapp)}</>}
+                  {" · "}{u.ultimoAcesso ? `último acesso ${dataHora(u.ultimoAcesso)}` : "ainda não entrou"}
                   {u.principalFixa && " · definida no Netlify"}
                 </p>
+                {podeEditarDados && editando !== u.id && (
+                  <button type="button" onClick={() => setEditando(u.id)}
+                    className="mt-1 inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2">
+                    <Pencil className="size-3" aria-hidden /> Editar dados
+                  </button>
+                )}
               </div>
               {editavel ? (
                 <div className="flex items-center gap-2">
@@ -149,6 +220,18 @@ export function Administradores({ admin }: { admin: Admin }) {
                 </div>
               ) : (
                 <span className="rounded-full bg-cinza px-3 py-1 text-xs font-semibold">{rotuloPapel(u.papel)}</span>
+              )}
+              {editando === u.id && (
+                <EditarPessoa
+                  u={u}
+                  podeTrocarEmail={dona && !souEu && !u.principalFixa}
+                  aoCancelar={() => setEditando(null)}
+                  aoSalvar={(dados) =>
+                    souEu
+                      ? executar("/api/admin/eu", "PATCH", dados, "Seus dados foram salvos.")
+                      : executar(`/api/admin/usuarios/${u.id}`, "PATCH", dados, "Dados salvos.")
+                  }
+                />
               )}
             </li>
           );
@@ -187,8 +270,11 @@ export function Administradores({ admin }: { admin: Admin }) {
             A pessoa recebe um e-mail para criar a própria senha. Nenhuma senha passa por aqui.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Campo id="conv-email" rotulo="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <Campo id="conv-nome" rotulo="Nome" marcador="opcional" value={nome} onChange={(e) => setNome(e.target.value)} />
+            <Campo id="conv-nome" rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} />
+            <Campo id="conv-sobrenome" rotulo="Sobrenome" value={sobrenome} onChange={(e) => setSobrenome(e.target.value)} />
+            <Campo id="conv-whats" rotulo="WhatsApp" type="tel" inputMode="tel" placeholder="(21) 99999-9999"
+              value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+            <Campo id="conv-email" rotulo="E-mail" marcador="obrigatorio" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <label className="block text-sm font-semibold" htmlFor="conv-papel">Nível de acesso</label>
           <select id="conv-papel" value={papel} onChange={(e) => setPapel(e.target.value as Papel)}

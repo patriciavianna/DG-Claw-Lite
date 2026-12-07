@@ -112,6 +112,9 @@ await caso("consulta: vê leads, mas não altera, não exclui, não configura", 
   assert.equal((await chamar(adminFn, "PUT", "/api/admin/config", { chave: "link_contato", valor: "" })).status, 403);
   assert.equal((await chamar(adminFn, "GET", "/api/admin/usuarios")).status, 403);
   assert.equal((await chamar(adminFn, "GET", "/api/admin/eu")).dados.papel, "consulta");
+  // dados da equipe: cada uma só edita os próprios; WhatsApp validado no servidor
+  assert.equal((await chamar(adminFn, "PATCH", "/api/admin/eu", { nome: "Ana", whatsapp: "123" })).status, 400);
+  assert.equal((await chamar(adminFn, "PATCH", "/api/admin/usuarios/qualquer", { nome: "Ana" })).status, 403);
 });
 logar("atende@exemplo.com", ["atendimento"]);
 await caso("atendimento: muda status e observações, mas não exclui nem configura", async () => {

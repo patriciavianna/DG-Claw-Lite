@@ -12,10 +12,15 @@ const STATUS = ["novo", "contatado", "interessado", "reuniao_solicitada", "matri
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function descreverUsuario(u: User) {
+  const meta = (u.userMetadata ?? {}) as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
   return {
     id: u.id,
     email: u.email ?? "",
-    nome: (u.userMetadata?.full_name as string | undefined) ?? u.name ?? null,
+    nome: str(meta.full_name) ?? u.name ?? null,
+    primeiroNome: str(meta.nome),
+    sobrenome: str(meta.sobrenome),
+    whatsapp: str(meta.whatsapp),
     papel: papelDe(u),
     principalFixa: !!u.email && emailsPrincipais().includes(u.email.toLowerCase()),
     confirmado: !!u.confirmedAt,
@@ -23,6 +28,24 @@ function descreverUsuario(u: User) {
     criadoEm: u.createdAt ?? null,
   };
 }
+
+// Dados de contato de quem é da equipe (ficam no perfil do login, user_metadata).
+class DadosInvalidos extends Error {}
+function lerPerfil(corpo: Record<string, unknown>) {
+  const limpar = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  const nome = limpar(corpo.nome, 60);
+  const sobrenome = limpar(corpo.sobrenome, 80);
+  let whatsapp = "";
+  const bruto = limpar(corpo.whatsapp, 30);
+  if (bruto) {
+    let digitos = bruto.replace(/\D/g, "");
+    if (!bruto.startsWith("+") && (digitos.length === 10 || digitos.length === 11)) digitos = `55${digitos}`;
+    if (digitos.length < 12 || digitos.length > 15) throw new DadosInvalidos("WhatsApp inválido. Use DDD + número, ex.: (21) 99999-9999.");
+    whatsapp = `+${digitos}`;
+  }
+  return { nome, sobrenome, whatsapp, full_name: [nome, sobrenome].filter(Boolean).join(" ") };
+}
+const temPerfil = (corpo: Record<string, unknown>) => ["nome", "sobrenome", "whatsapp"].some((k) => k in corpo);
 
 async function todosUsuarios(): Promise<User[]> {
   const todos: User[] = [];
@@ -53,6 +76,12 @@ export default async (req: Request) => {
     // ---- Quem sou eu --------------------------------------------------------
     if (recurso === "eu" && m === "GET") {
       return json({ email: eu.email, papel: eu.papel, nome: (eu.user.userMetadata?.full_name as string) ?? null });
+    }
+    // Cada pessoa pode atualizar o próprio nome, sobrenome e WhatsApp (não o nível nem o e-mail).
+    if (recurso === "eu" && m === "PATCH") {
+      const perfil = lerPerfil(await lerJson(req));
+      await admin.updateUser(eu.user.id, { user_metadata: { ...(eu.user.userMetadata ?? {}), ...perfil } });
+      return json({ ok: true });
     }
 
     // ---- Leads --------------------------------------------------------------
@@ -173,13 +202,15 @@ export default async (req: Request) => {
       if (!id && m === "POST") {
         const corpo = await lerJson(req);
         const email = (texto(corpo.email, 254) ?? "").trim().toLowerCase();
-        const nome = (texto(corpo.nome, 120) ?? "").trim();
+        const perfil = lerPerfil(corpo);
         const papel = ehPapel(corpo.papel) ? corpo.papel : "admin";
         if (!EMAIL.test(email)) return erro("E-mail inválido.", 400);
         const existente = (await todosUsuarios()).find((u) => u.email?.toLowerCase() === email);
         if (existente) {
           await admin.updateUser(existente.id, {
             app_metadata: { ...(existente.appMetadata ?? {}), roles: [papel] },
+            ...(perfil.full_name || perfil.whatsapp
+              ? { user_metadata: { ...(existente.userMetadata ?? {}), ...perfil } } : {}),
           });
           return json({ ok: true, jaExistia: true });
         }
@@ -188,19 +219,48 @@ export default async (req: Request) => {
         await admin.createUser({
           email,
           password: randomBytes(32).toString("base64url"),
-          data: { app_metadata: { roles: [papel] }, user_metadata: nome ? { full_name: nome } : {} },
+          data: { app_metadata: { roles: [papel] }, user_metadata: perfil },
         });
         return json({ ok: true, jaExistia: false }, 201);
       }
       if (!id) return erro("Rota não encontrada.", 404);
       const alvo = await admin.getUser(id).catch(() => null);
       if (!alvo) return erro("Usuária não encontrada.", 404);
+      const fixa = !!alvo.email && emailsPrincipais().includes(alvo.email.toLowerCase());
+      const corpoPatch = m === "PATCH" ? await lerJson(req) : {};
+
+      // Dados de contato (nome, sobrenome, WhatsApp, e-mail): a principal edita de qualquer pessoa.
+      if (m === "PATCH") {
+        const corpo = corpoPatch;
+        if (temPerfil(corpo) || "email" in corpo) {
+          const perfil = lerPerfil(corpo);
+          const mudancas: { user_metadata: Record<string, unknown>; email?: string } = {
+            user_metadata: { ...(alvo.userMetadata ?? {}), ...perfil },
+          };
+          const antigo = (alvo.email ?? "").toLowerCase();
+          const novo = typeof corpo.email === "string" ? corpo.email.trim().toLowerCase() : antigo;
+          if (novo !== antigo) {
+            if (!EMAIL.test(novo) || novo.length > 254) return erro("E-mail inválido.", 400);
+            if (fixa || alvo.id === eu.user.id)
+              return erro("O e-mail de login desta conta não pode ser trocado por aqui.", 400);
+            if ((await todosUsuarios()).some((u) => u.email?.toLowerCase() === novo))
+              return erro("Já existe uma conta com esse e-mail.", 409);
+            mudancas.email = novo;
+          }
+          await admin.updateUser(alvo.id, mudancas);
+          // Leads atendidos por essa pessoa continuam com ela.
+          if (mudancas.email && antigo) {
+            await db.sql`update leads set responsavel = ${novo} where responsavel = ${antigo}`;
+          }
+          if (!("papel" in corpo)) return json({ ok: true });
+        }
+      }
+
       if (alvo.id === eu.user.id) return erro("Você não pode alterar ou remover o seu próprio acesso.", 400);
-      if (alvo.email && emailsPrincipais().includes(alvo.email.toLowerCase()))
-        return erro("Esta administradora principal é definida em ADMIN_PRINCIPAIS, no Netlify.", 400);
+      if (fixa) return erro("Esta administradora principal é definida em ADMIN_PRINCIPAIS, no Netlify.", 400);
 
       if (m === "PATCH") {
-        const corpo = await lerJson(req);
+        const corpo = corpoPatch;
         const papel = ehPapel(corpo.papel) ? corpo.papel : null;
         const outros = ((alvo.appMetadata?.roles as string[] | undefined) ?? []).filter((r) => !ehPapel(r));
         await admin.updateUser(alvo.id, {
@@ -217,6 +277,7 @@ export default async (req: Request) => {
     return erro("Rota não encontrada.", 404);
   } catch (e) {
     if (e instanceof ErroHttp) return erro(e.message, e.status);
+    if (e instanceof DadosInvalidos) return erro(e.message, 400);
     const msg = (e as Error)?.message ?? "";
     if (/identity/i.test(msg) && /not|missing|enable/i.test(msg)) {
       return erro("O Netlify Identity ainda não foi ativado neste projeto.", 503);
