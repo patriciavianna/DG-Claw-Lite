@@ -54,9 +54,36 @@ export default async (req: Request) => {
       select origem, nullif(coalesce(utm_content, utm_medium), '') as conteudo, count(distinct whatsapp) as leads
       from vw_leads where criado_em >= now() - interval '24 hours'
       group by 1, 2 order by 3 desc limit 5`;
+    // Fila de atendimento (todos os leads, não só as últimas 24h). Recadastros do mesmo
+    // WhatsApp contam uma vez: a pessoa só está "sem atendimento" se NENHUM cadastro dela
+    // saiu de "novo" (ou do "reunião solicitada" automático do pedido de conversa).
+    const [fila] = await db.sql<Record<string, number | null>>`
+      with p as (
+        select whatsapp,
+               min(criado_em) as desde,
+               bool_and(status::text in ('novo', 'reuniao_solicitada')) as aguardando,
+               bool_or(status::text = 'reuniao_solicitada') as pediu_conversa,
+               bool_or(diagnostico_concluido and qualificado) as qualificado,
+               bool_or(responsavel is not null) as tem_responsavel
+        from vw_leads group by whatsapp
+      )
+      select
+        count(*) filter (where aguardando)                                            as sem_atendimento,
+        count(*) filter (where aguardando and desde < now() - interval '24 hours')    as sem_atendimento_ha_mais_de_24h,
+        count(*) filter (where aguardando and pediu_conversa)                         as pediram_conversa_aguardando,
+        count(*) filter (where aguardando and qualificado)                            as qualificados_sem_atendimento,
+        count(*) filter (where aguardando and not tem_responsavel)                    as sem_responsavel,
+        floor(extract(epoch from now() - min(desde) filter (where aguardando)) / 86400)::int as dias_do_mais_antigo,
+        (select count(distinct whatsapp) from vw_leads
+          where retorno_em is not null and retorno_em::date <= (now() at time zone 'America/Sao_Paulo')::date
+            and status::text not in ('matriculado', 'recusado'))                      as retornos_vencidos
+      from p`;
     return json({
       periodo: "últimas 24 horas",
       ...r,
+      // Fila: sem_atendimento = leads que ninguém da equipe atendeu ainda (status Novo ou só o
+      // pedido de conversa automático); retornos_vencidos = follow-ups com data de hoje ou atrasada.
+      fila,
       // ambas = perfil + tráfego; organizacao = organizar o perfil (orgânico); trafego = aprender tráfego pago;
       // otimizacao = as duas frentes já estão boas
       precisam,

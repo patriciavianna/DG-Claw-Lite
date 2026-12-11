@@ -252,6 +252,10 @@ await caso("resumo diário: só com a chave, só números", async () => {
   assert.equal(JSON.stringify(d).includes("maria"), false); // nenhum dado pessoal
   assert.ok(Array.isArray(d.precisam) && Array.isArray(d.vieram) && Array.isArray(d.principais_origens));
   assert.ok(d.vieram.some((v: { canal: string }) => ["pago", "organico", "direto"].includes(v.canal)));
+  // fila de atendimento: números inteiros, sem dados pessoais
+  for (const k of ["sem_atendimento", "sem_atendimento_ha_mais_de_24h", "pediram_conversa_aguardando", "qualificados_sem_atendimento", "sem_responsavel", "retornos_vencidos"])
+    assert.ok(Number.isInteger(Number(d.fila[k])), k);
+  assert.ok(Number(d.fila.sem_atendimento) >= Number(d.fila.sem_atendimento_ha_mais_de_24h));
 });
 await caso("e-mail em ADMIN_PRINCIPAIS é principal", async () => {
   const r = await chamar(adminFn, "GET", "/api/admin/eu");
